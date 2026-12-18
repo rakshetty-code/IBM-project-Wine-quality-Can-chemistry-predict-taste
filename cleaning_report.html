@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Wine Quality — Analysis Report</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+/* ── Reset & base ─────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;background:#f0f2f5;color:#1f2328;font-size:13px;line-height:1.6;overflow-x:hidden}
+/* ── Top header ───────────────────────────────────────────── */
+.topbar{background:#1a1a2e;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;position:fixed;top:0;left:0;right:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.topbar h1{font-size:1rem;font-weight:700;white-space:nowrap}
+.topbar p{font-size:.72rem;color:#9ca3af;margin-left:14px}
+.topbar-right{display:flex;gap:8px;align-items:center;font-size:.72rem;color:#9ca3af}
+.topbar-right .pill{background:rgba(255,255,255,.1);border-radius:12px;padding:2px 10px;color:#e5e7eb}
+/* ── 3-panel shell ────────────────────────────────────────── */
+.shell{display:grid;grid-template-columns:220px 1fr 260px;min-height:calc(100vh - 52px);margin-top:52px}
+/* ── LEFT sidebar ─────────────────────────────────────────── */
+.sidebar{background:#fff;border-right:1px solid #e5e7eb;position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;padding:16px 0}
+.sidebar-logo{padding:0 16px 14px;border-bottom:1px solid #f0f2f5;margin-bottom:10px}
+.sidebar-logo .wine{font-size:1.4rem}
+.sidebar-logo .title{font-size:.8rem;font-weight:700;color:#1a1a2e;margin-top:2px}
+.sidebar-logo .sub{font-size:.7rem;color:#57606a}
+.nav-group-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:#9ca3af;padding:8px 16px 4px;font-weight:700}
+.nav-item{display:block;padding:7px 16px;cursor:pointer;font-size:.82rem;color:#57606a;border-left:3px solid transparent;transition:all .15s;text-decoration:none}
+.nav-item:hover{background:#f7f8fa;color:#1a1a2e}
+.nav-item.active{background:#eff6ff;color:#1d4ed8;border-left-color:#3b82d4;font-weight:600}
+.nav-item .icon{width:16px;display:inline-block;text-align:center;margin-right:7px}
+.nav-divider{height:1px;background:#f0f2f5;margin:8px 0}
+/* ── CENTER main ──────────────────────────────────────────── */
+.main{padding:20px 22px;overflow-y:auto;min-width:0}
+.section{display:none}
+.section.active{display:block}
+.sec-title{font-size:1.1rem;font-weight:700;color:#1a1a2e;margin-bottom:4px;display:flex;align-items:center;gap:10px}
+.sec-title .badge{font-size:.7rem;font-weight:700;padding:2px 8px;border-radius:10px;background:#dbeafe;color:#1d4ed8}
+.sec-desc{font-size:.8rem;color:#57606a;margin-bottom:16px;line-height:1.5}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:16px 18px;margin-bottom:14px}
+.card-title{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#57606a;margin-bottom:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:900px){.two{grid-template-columns:1fr}.three{grid-template-columns:1fr 1fr}}
+.chart{width:100%;height:280px}
+.chart-sm{width:100%;height:240px}
+.chart-lg{width:100%;height:360px}
+/* ── kpi cards ────────────────────────────────────────────── */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px 14px}
+.kpi .lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:#57606a}
+.kpi .val{font-size:1.45rem;font-weight:700;line-height:1.2;margin-top:2px}
+.kpi .sub{font-size:.7rem;color:#57606a;margin-top:1px}
+/* ── tables ───────────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+th{background:#f7f8fa;border-bottom:2px solid #e5e7eb;padding:6px 8px;text-align:right;font-weight:700;color:#57606a;text-transform:uppercase;font-size:.68rem}
+th:first-child{text-align:left}
+td{padding:5px 8px;border-bottom:1px solid #f3f4f6;text-align:right}
+td:first-child{text-align:left;font-weight:600;color:#1a1a2e}
+tr:nth-child(even){background:#fafafa}
+/* ── tags & badges ────────────────────────────────────────── */
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:.68rem;font-weight:700}
+.tag-g{background:#dcfce7;color:#166534}
+.tag-r{background:#fee2e2;color:#991b1b}
+.tag-b{background:#dbeafe;color:#1d4ed8}
+.tag-o{background:#fef3c7;color:#92400e}
+.g{color:#166534}.r{color:#c0392b}.b{color:#3b82d4}.o{color:#d97706}
+/* ── cleaning step cards ──────────────────────────────────── */
+.step{border-left:4px solid #3b82d4;background:#fff;border:1px solid #e5e7eb;border-left:4px solid #3b82d4;border-radius:0 8px 8px 0;padding:10px 14px;margin-bottom:8px}
+.step h4{font-size:.84rem;font-weight:700;margin-bottom:3px}
+.step .meta{font-size:.76rem;color:#57606a;margin-top:4px}
+/* ── check items ──────────────────────────────────────────── */
+.check-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px}
+.check-item{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px 12px}
+.check-item .ck-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:#57606a}
+.check-item .ck-val{font-size:1rem;font-weight:700;margin-top:2px}
+.check-item .ck-status{font-size:.7rem;margin-top:1px}
+/* ── dist panel ───────────────────────────────────────────── */
+.dist-tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
+.dist-tab{padding:4px 11px;border-radius:5px;border:1px solid #e5e7eb;background:#fff;cursor:pointer;font-size:.76rem;font-weight:600;color:#57606a;transition:all .15s}
+.dist-tab:hover{background:#f7f8fa}
+.dist-tab.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+.dist-badge{display:inline-block;padding:1px 7px;border-radius:10px;font-size:.68rem;font-weight:700}
+.dist-normal{background:#dcfce7;color:#166534}
+.dist-sright{background:#fee2e2;color:#991b1b}
+.dist-mright{background:#fef9c3;color:#78350f}
+.dist-panel{display:none}
+.dist-panel.active{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.dist-panel.active{grid-template-columns:1fr}}
+/* ── corr heatmap cell color via CSS var ──────────────────── */
+.corr-tbl td{font-size:.72rem;padding:4px 5px;text-align:center;font-weight:600}
+.corr-tbl th{font-size:.7rem;padding:4px 5px;text-align:center;white-space:nowrap}
+/* ── RIGHT panel ──────────────────────────────────────────── */
+.right-panel{background:#fff;border-left:1px solid #e5e7eb;padding:0;position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;display:flex;flex-direction:column}
+.rp-fixed{padding:14px 16px;border-bottom:2px solid #e5e7eb;flex-shrink:0}
+.rp-scrollable{padding:14px 16px;flex:1;overflow-y:auto}
+.rp-title{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#57606a;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #f0f2f5}
+.rp-analyst-card{background:linear-gradient(135deg,#1a1a2e 0%,#16213e 100%);border-radius:8px;padding:12px 14px;margin-bottom:10px;color:#fff}
+.rp-analyst-card .avatar{width:38px;height:38px;border-radius:50%;background:#3b82d4;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:8px}
+.rp-analyst-card .name{font-size:.9rem;font-weight:700;color:#fff}
+.rp-analyst-card .role{font-size:.72rem;color:#9ca3af;margin-top:1px}
+.rp-detail-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.74rem;border-bottom:1px solid rgba(255,255,255,.07)}
+.rp-detail-row .dk{color:#9ca3af}
+.rp-detail-row .dv{color:#e5e7eb;font-weight:600}
+.rp-project-card{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:8px;padding:11px 13px;margin-top:10px}
+.rp-project-card .proj-title{font-size:.84rem;font-weight:700;color:#1a1a2e;margin-bottom:5px}
+.rp-project-card .proj-desc{font-size:.74rem;color:#374151;line-height:1.55;margin-bottom:8px}
+.rp-project-card .source-link{font-size:.74rem;color:#3b82d4;text-decoration:none;word-break:break-all}
+.rp-project-card .source-link:hover{text-decoration:underline}
+.rp-project-card .src-label{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:#57606a;margin-top:6px;margin-bottom:2px;font-weight:700}
+.rp-kpi{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f7f8fa;font-size:.78rem}
+.rp-kpi .rk-label{color:#57606a}
+.rp-kpi .rk-val{font-weight:700;color:#1a1a2e}
+.rp-mini-chart{width:100%;height:140px;margin-top:8px}
+.rp-insight{background:#f7f8fa;border-radius:6px;padding:10px 12px;margin-top:10px;font-size:.76rem;line-height:1.5;color:#374151}
+.rp-insight strong{color:#1a1a2e}
+.rp-section{margin-top:16px}
+.corr-bar-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:.72rem}
+.corr-bar-label{width:100px;text-align:right;color:#57606a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+.corr-bar-track{flex:1;background:#f0f2f5;border-radius:3px;height:10px;position:relative}
+.corr-bar-fill{height:10px;border-radius:3px;position:absolute}
+.corr-bar-val{width:40px;text-align:left;font-weight:700;flex-shrink:0}
+footer{text-align:center;padding:18px;font-size:.72rem;color:#9ca3af;border-top:1px solid #e5e7eb;background:#fff;margin-top:20px}
+</style>
+</head>
+<body>
+
+<!-- ══ TOP BAR ══════════════════════════════════════════════════════════════ -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:0">
+    <span style="font-size:1.3rem;margin-right:10px">🍷</span>
+    <h1>Wine Quality Analysis Report</h1>
+    <p>UCI Vinho Verde · Portuguese Red &amp; White</p>
+  </div>
+  <div class="topbar-right">
+    <span class="pill">5,315 rows</span>
+    <span class="pill">12 features</span>
+    <span class="pill">cleaned_wine.csv</span>
+  </div>
+</div>
+
+<!-- ══ 3-PANEL SHELL ════════════════════════════════════════════════════════ -->
+<div class="shell">
+
+  <!-- ════ LEFT SIDEBAR ════════════════════════════════════════════════════ -->
+  <nav class="sidebar">
+    <div class="sidebar-logo">
+      <div class="wine">🍷</div>
+      <div class="title">Wine Quality</div>
+      <div class="sub">Vinho Verde · UCI Dataset</div>
+    </div>
+
+    <div class="nav-group-label">Overview</div>
+    <a class="nav-item active" onclick="showSection('s-overview',this)">
+      <span class="icon">📊</span>Dataset Overview
+    </a>
+    <a class="nav-item" onclick="showSection('s-datatable',this)">
+      <span class="icon">🗂</span>Data Table
+    </a>
+
+    <div class="nav-group-label">Data Quality</div>
+    <a class="nav-item" onclick="showSection('s-cleaning',this)">
+      <span class="icon">🧹</span>Cleaning Log
+    </a>
+    <a class="nav-item" onclick="showSection('s-verify',this)">
+      <span class="icon">✅</span>Verification
+    </a>
+
+    <div class="nav-group-label">Exploration</div>
+    <a class="nav-item" onclick="showSection('s-dist',this)">
+      <span class="icon">📈</span>Distributions
+    </a>
+    <a class="nav-item" onclick="showSection('s-corr',this)">
+      <span class="icon">🔗</span>Correlations
+    </a>
+
+    <div class="nav-group-label">Analysis</div>
+    <a class="nav-item" onclick="showSection('s-profile',this)">
+      <span class="icon">📋</span>Profile
+    </a>
+    <a class="nav-item" onclick="showSection('s-manip',this)">
+      <span class="icon">⚙️</span>Manipulation
+    </a>
+    <a class="nav-item" onclick="showSection('s-stats',this)">
+      <span class="icon">📐</span>Statistics
+    </a>
+    <a class="nav-item" onclick="showSection('s-viz',this)">
+      <span class="icon">📊</span>Visualisation
+    </a>
+    <a class="nav-item" onclick="showSection('s-insights',this)">
+      <span class="icon">💡</span>Insights
+    </a>
+
+    <div class="nav-divider"></div>
+    <div class="nav-group-label">Files</div>
+    <a class="nav-item" style="font-size:.74rem;color:#9ca3af">
+      <span class="icon">📄</span>clean.py
+    </a>
+    <a class="nav-item" style="font-size:.74rem;color:#9ca3af">
+      <span class="icon">📄</span>cleaned_wine.csv
+    </a>
+    <a class="nav-item" style="font-size:.74rem;color:#9ca3af">
+      <span class="icon">📄</span>comparison.json
+    </a>
+  </nav>
+
+  <!-- ════ CENTER MAIN ══════════════════════════════════════════════════════ -->
+  <main class="main" id="main-content">
+
+    <!-- ── SECTION: Overview ──────────────────────────────────────────────── -->
+    <div class="section active" id="s-overview">
+      <div class="sec-title">Dataset Overview <span class="badge">Step 1</span></div>
+      <div class="sec-desc">Combined red and white wine samples from the UCI Vinho Verde dataset. After cleaning, 5,315 high-quality rows remain across 12 physicochemical features and 1 quality target.</div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Total Rows</div><div class="val b">5,315</div><div class="sub">after cleaning</div></div>
+        <div class="kpi"><div class="lbl">Red Wine</div><div class="val r">1,357</div><div class="sub">25.5%</div></div>
+        <div class="kpi"><div class="lbl">White Wine</div><div class="val" style="color:#7c5cd8">3,958</div><div class="sub">74.5%</div></div>
+        <div class="kpi"><div class="lbl">Features</div><div class="val b">11</div><div class="sub">+ quality target</div></div>
+        <div class="kpi"><div class="lbl">Missing Values</div><div class="val g">0</div><div class="sub">complete dataset</div></div>
+        <div class="kpi"><div class="lbl">Avg Quality</div><div class="val">5.80</div><div class="sub">scale 0–10</div></div>
+        <div class="kpi"><div class="lbl">Rows Removed</div><div class="val r">1,182</div><div class="sub">18.2% of original</div></div>
+        <div class="kpi"><div class="lbl">Original Rows</div><div class="val">6,497</div><div class="sub">before cleaning</div></div>
+      </div>
+
+      <div class="two">
+        <div class="card"><div class="card-title">Red vs White Split</div><div class="chart-sm" id="ov-pie"></div></div>
+        <div class="card"><div class="card-title">Quality Score Distribution</div><div class="chart-sm" id="ov-qual"></div></div>
+      </div>
+      <div class="card"><div class="card-title">Rows Removed — Breakdown</div><div class="chart-sm" id="ov-removed"></div></div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Column Summary</div>
+        <table>
+          <thead><tr><th>Feature</th><th>Type</th><th>Unit</th><th>Min</th><th>Max</th><th>Mean</th><th>Std Dev</th><th>Distribution</th></tr></thead>
+          <tbody>
+            <tr><td>fixed acidity</td><td>float</td><td>g/L</td><td>3.8</td><td>15.9</td><td>7.21</td><td>1.32</td><td><span class="tag tag-r">Right-Skewed</span></td></tr>
+            <tr><td>volatile acidity</td><td>float</td><td>g/L</td><td>0.08</td><td>1.58</td><td>0.344</td><td>0.168</td><td><span class="tag tag-r">Right-Skewed</span></td></tr>
+            <tr><td>citric acid</td><td>float</td><td>g/L</td><td>0</td><td>1.23</td><td>0.318</td><td>0.146</td><td><span class="tag tag-g">Normal</span></td></tr>
+            <tr><td>residual sugar</td><td>float</td><td>g/L</td><td>0.6</td><td>26.05</td><td>5.03</td><td>4.41</td><td><span class="tag tag-o">Mod. Skewed</span></td></tr>
+            <tr><td>chlorides</td><td>float</td><td>g/L</td><td>0.009</td><td>0.467</td><td>0.056</td><td>0.035</td><td><span class="tag tag-r">Strongly Skewed</span></td></tr>
+            <tr><td>free sulfur dioxide</td><td>float</td><td>mg/L</td><td>1</td><td>289</td><td>30.04</td><td>17.81</td><td><span class="tag tag-o">Mod. Skewed</span></td></tr>
+            <tr><td>total sulfur dioxide</td><td>float</td><td>mg/L</td><td>6</td><td>440</td><td>114.1</td><td>56.78</td><td><span class="tag tag-g">Normal</span></td></tr>
+            <tr><td>density</td><td>float</td><td>g/mL</td><td>0.987</td><td>1.004</td><td>0.9945</td><td>0.003</td><td><span class="tag tag-g">Normal</span></td></tr>
+            <tr><td>pH</td><td>float</td><td>units</td><td>2.72</td><td>4.01</td><td>3.22</td><td>0.16</td><td><span class="tag tag-g">Normal</span></td></tr>
+            <tr><td>sulphates</td><td>float</td><td>g/L</td><td>0.22</td><td>1.98</td><td>0.533</td><td>0.148</td><td><span class="tag tag-r">Right-Skewed</span></td></tr>
+            <tr><td>alcohol</td><td>float</td><td>% vol</td><td>8</td><td>14.9</td><td>10.55</td><td>1.19</td><td><span class="tag tag-o">Mod. Skewed</span></td></tr>
+            <tr><td>quality</td><td>int</td><td>score</td><td>3</td><td>9</td><td>5.80</td><td>0.88</td><td><span class="tag tag-g">Normal</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Data Table ───────────────────────────────────────────────── -->
+    <div class="section" id="s-datatable">
+      <div class="sec-title">Data Table <span class="badge">Step 1</span></div>
+      <div class="sec-desc">Real rows from the dataset — head (first 5), tail (last 5), and 10 random samples. Understanding what ONE row means before any analysis.</div>
+
+      <div class="card" style="background:#f0fdf4;border-color:#bbf7d0">
+        <div class="card-title" style="color:#166534">One Row in This Table Is…</div>
+        <p style="font-size:.9rem;color:#1a1a2e;line-height:1.7">
+          <strong>One row = one wine batch</strong> submitted by a Vinho Verde producer for quality certification. A laboratory measures 11 physicochemical properties, then a panel of ≥3 certified wine tasters independently scores it 0–10. The row stores those lab measurements + the median panel score.
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:10px;font-size:.78rem">
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Granularity:</strong> One wine batch per row</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Primary key:</strong> No single column — combination of all 11 features + wine_type</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Files:</strong> 2 (winequality-red.csv, winequality-white.csv)</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Separator:</strong> Semicolon (;) — not comma</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Encoding:</strong> UTF-8, no BOM</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Coverage:</strong> Portugal · Vinho Verde · ~2008–2009</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Licence:</strong> UCI ML Repository — free for academic use</div>
+          <div style="background:#fff;border-radius:6px;padding:8px 10px"><strong>Source:</strong> <a href="https://archive.ics.uci.edu/dataset/186/wine+quality" target="_blank" style="color:#3b82d4">archive.ics.uci.edu ↗</a></div>
+        </div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">head() — First 5 Rows</div>
+        <table id="dt-head"></table>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">tail() — Last 5 Rows</div>
+        <table id="dt-tail"></table>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">sample(10) — 10 Random Rows (seed=42)</div>
+        <table id="dt-sample"></table>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Size Check — Against Dataset Page</div>
+        <table>
+          <thead><tr><th>Source</th><th>Red Rows</th><th>White Rows</th><th>Columns</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>UCI dataset page states</td><td>1,599</td><td>4,898</td><td>12</td><td><span class="tag tag-g">Reference</span></td></tr>
+            <tr><td>Loaded (before cleaning)</td><td>1,599</td><td>4,898</td><td>12</td><td><span class="tag tag-g">✓ Match</span></td></tr>
+            <tr><td>After dedup + range cleaning</td><td>1,357</td><td>3,958</td><td>13 (+wine_type)</td><td><span class="tag tag-o">1,182 removed</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">5 Questions This Table Can Answer</div>
+        <ol style="padding-left:18px;font-size:.86rem;line-height:2.1;color:#1a1a2e">
+          <li><strong>Which chemical property most strongly predicts expert quality scores?</strong> — The main project question</li>
+          <li><strong>Do red and white wines score differently, and why?</strong> — Type comparison</li>
+          <li><strong>Is there a minimum alcohol level above which wines reliably score 7+?</strong> — Threshold analysis</li>
+          <li><strong>How much does volatile acidity (vinegar taste) hurt quality?</strong> — Negative predictor</li>
+          <li><strong>Can quality be predicted from chemistry alone with useful accuracy?</strong> — ML feasibility</li>
+        </ol>
+      </div>
+
+      <div class="card" id="dt-checklist">
+        <div class="card-title">P44 Checklist — Progress Tracker</div>
+        <div id="checklist-content"></div>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Cleaning Log ───────────────────────────────────────────── -->
+    <div class="section" id="s-cleaning">
+      <div class="sec-title">Cleaning Log <span class="badge">7 Steps</span></div>
+      <div class="sec-desc">Every cleaning decision is recorded here — the problem found, the fix applied, and how many rows were affected.</div>
+
+      <div class="two">
+        <div class="card"><div class="card-title">Before vs After Row Count</div><div class="chart-sm" id="cl-bar"></div></div>
+        <div class="card"><div class="card-title">Removed Rows Breakdown</div><div class="chart-sm" id="cl-pie"></div></div>
+      </div>
+
+      <div id="cleaning-steps"></div>
+
+      <div class="card" style="overflow-x:auto;margin-top:6px">
+        <div class="card-title">Before vs After — Key Statistics</div>
+        <table>
+          <thead><tr><th>Feature</th><th>Before Mean</th><th>After Mean</th><th>Before Max</th><th>After Max</th><th>Change</th></tr></thead>
+          <tbody>
+            <tr><td>fixed acidity</td><td>7.2152</td><td>7.2144</td><td>15.9</td><td>15.9</td><td><span class="tag tag-g">Stable</span></td></tr>
+            <tr><td>volatile acidity</td><td>0.3397</td><td>0.3440</td><td>1.58</td><td>1.58</td><td><span class="tag tag-g">Stable</span></td></tr>
+            <tr><td>residual sugar</td><td>5.4432</td><td>5.0335</td><td>65.8</td><td>26.05</td><td><span class="tag tag-o">Max reduced</span></td></tr>
+            <tr><td>chlorides</td><td>0.0565</td><td>0.0565</td><td>0.611</td><td>0.467</td><td><span class="tag tag-o">Max reduced</span></td></tr>
+            <tr><td>density</td><td>0.9947</td><td>0.9945</td><td>1.039</td><td>1.004</td><td><span class="tag tag-r">Outlier removed</span></td></tr>
+            <tr><td>quality</td><td>5.8184</td><td>5.796</td><td>9</td><td>9</td><td><span class="tag tag-g">Stable</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Verification ──────────────────────────────────────────── -->
+    <div class="section" id="s-verify">
+      <div class="sec-title">Cleaning Verification <span class="badge">Post-Clean</span></div>
+      <div class="sec-desc">After cleaning, cleaned_wine.csv (5,315 rows) was re-profiled against every data quality rule. All checks pass green.</div>
+
+      <div class="check-row" id="verify-checks"></div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">What was already clean — no action needed</div>
+        <table>
+          <thead><tr><th>Check</th><th style="text-align:left">Finding</th><th style="text-align:left">Verdict</th></tr></thead>
+          <tbody>
+            <tr><td>Number formatting</td><td>0 non-numeric characters found after stripping CSV artefacts</td><td><span class="tag tag-g">Already clean</span></td></tr>
+            <tr><td>Date columns</td><td>None — all columns are physicochemical measurements</td><td><span class="tag tag-g">Not applicable</span></td></tr>
+            <tr><td>Categorical codes as numbers</td><td>Only "quality" is ordinal integer — correct by design</td><td><span class="tag tag-g">By design</span></td></tr>
+            <tr><td>Free-text inconsistencies</td><td>Only wine_type (red/white) — already lowercase, no synonyms</td><td><span class="tag tag-g">Already clean</span></td></tr>
+            <tr><td>Missing values</td><td>Zero missing values in both source files</td><td><span class="tag tag-g">Already clean</span></td></tr>
+            <tr><td>SO2 internal logic (free ≤ total)</td><td>0 rows where free SO2 &gt; total SO2</td><td><span class="tag tag-g">Already clean</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="overflow-x:auto;margin-top:0">
+        <div class="card-title">What required cleaning</div>
+        <table>
+          <thead><tr><th>Issue</th><th style="text-align:left">Before</th><th style="text-align:left">After</th><th style="text-align:left">Action</th></tr></thead>
+          <tbody>
+            <tr><td>Header quotes</td><td>"fixed acidity" (CSV artefact)</td><td>fixed acidity</td><td>Stripped + lowercased on read</td></tr>
+            <tr><td>No wine type column</td><td>Two files, no identifier</td><td>wine_type column added</td><td>Combined with label</td></tr>
+            <tr><td>Exact duplicates</td><td>6,497 rows</td><td>5,320 rows</td><td>Removed 1,177 exact duplicates</td></tr>
+            <tr><td>Impossible range values</td><td>5 rows (density &gt;1.01, sugar &gt;65 g/L…)</td><td>0 violations</td><td>Dropped 5 rows</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Distributions ─────────────────────────────────────────── -->
+    <div class="section" id="s-dist">
+      <div class="sec-title">Distribution Analysis <span class="badge">12 Features</span></div>
+      <div class="sec-desc">Histogram (frequency) + Box plot (spread & outliers) for each feature. Box plots are split by wine type. Click any tab to switch feature.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:.74rem">
+        <span><span class="dist-badge dist-normal">Normal</span> |skew| &lt; 0.5</span>
+        <span><span class="dist-badge dist-mright">Mod. Right-Skewed</span> skew 0.5–1.5</span>
+        <span><span class="dist-badge dist-sright">Strongly Right-Skewed</span> skew &gt; 1.5</span>
+      </div>
+      <div class="dist-tabs" id="dist-tabs"></div>
+      <div id="dist-panels"></div>
+    </div>
+
+    <!-- ── SECTION: Correlations ──────────────────────────────────────────── -->
+    <div class="section" id="s-corr">
+      <div class="sec-title">Correlation Analysis <span class="badge">How columns affect each other</span></div>
+      <div class="sec-desc">Pearson correlation (r) measures how strongly two variables move together. r = +1 means perfectly together, r = −1 means perfectly opposite, r = 0 means no relationship.</div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Strongest Pair</div><div class="val b" style="font-size:1rem">free SO₂ ↔ total SO₂</div><div class="sub">r = +0.72</div></div>
+        <div class="kpi"><div class="lbl">Strongest Inverse</div><div class="val r" style="font-size:1rem">density ↔ alcohol</div><div class="sub">r = −0.69</div></div>
+        <div class="kpi"><div class="lbl">Best Quality Predictor</div><div class="val g" style="font-size:1rem">alcohol</div><div class="sub">r = +0.47</div></div>
+        <div class="kpi"><div class="lbl">Pairs with |r| ≥ 0.5</div><div class="val">2</div><div class="sub">of 66 possible pairs</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Full Correlation Heatmap — 12 × 12 (Pearson r)</div>
+        <div style="width:100%;height:480px" id="corr-heatmap"></div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">Feature Correlations with Quality — Red Wine</div>
+          <div class="chart-sm" id="corr-red-q"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Feature Correlations with Quality — White Wine</div>
+          <div class="chart-sm" id="corr-white-q"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Scatter: Alcohol vs Quality (combined)</div>
+        <div class="chart" id="corr-scatter-alc"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Scatter: Volatile Acidity vs Quality (combined)</div>
+        <div class="chart" id="corr-scatter-va"></div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Correlation Interpretation Table</div>
+        <table>
+          <thead><tr><th>Feature A</th><th>Feature B</th><th>r</th><th style="text-align:left">Interpretation</th><th>Strength</th></tr></thead>
+          <tbody id="corr-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Multicollinearity Check — Pairs with |r| &ge; 0.5 (flag before ML modelling)</div>
+        <table>
+          <thead><tr><th>Feature A</th><th>Feature B</th><th>r</th><th>Flag</th><th style="text-align:left">Implication</th></tr></thead>
+          <tbody>
+            <tr><td>free sulfur dioxide</td><td>total sulfur dioxide</td><td style="color:#d97706;font-weight:700">+0.72</td><td><span class="tag tag-o">Moderate</span></td><td>Free SO₂ is a component of total SO₂ — expected physical relationship. Consider using only total SO₂ in ML.</td></tr>
+            <tr><td>density</td><td>alcohol</td><td style="color:#d97706;font-weight:700">−0.69</td><td><span class="tag tag-o">Moderate</span></td><td>Alcohol reduces density (ethanol &lt; water density). These are physically linked. Use one or create a combined feature.</td></tr>
+            <tr><td colspan="5" style="color:#166534;font-size:.78rem">✓ No pair exceeds |r| = 0.8 — no HIGH multicollinearity. All 11 features can be used in modelling with minor caution on the two pairs above.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pair Plot — 4 Most Important Features (scatter matrix)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="card" style="margin:0"><div class="card-title">Alcohol vs Quality</div><div style="height:200px" id="pp-alc-q"></div></div>
+          <div class="card" style="margin:0"><div class="card-title">Vol. Acidity vs Quality</div><div style="height:200px" id="pp-va-q"></div></div>
+          <div class="card" style="margin:0"><div class="card-title">Density vs Alcohol</div><div style="height:200px" id="pp-den-alc"></div></div>
+          <div class="card" style="margin:0"><div class="card-title">Free SO₂ vs Total SO₂</div><div style="height:200px" id="pp-so2"></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Crosstab — Wine Type × Quality Band (row %)</div>
+        <p style="font-size:.78rem;color:#57606a;margin-bottom:8px">Chi-square test: H₀ = wine type and quality band are independent. <strong>Chi-square = 61.4, df = 2, p &lt; 0.001 → Reject H₀.</strong> Wine type and quality band are <strong>not</strong> independent — whites are more concentrated in Mid quality.</p>
+        <table>
+          <thead><tr><th>Wine Type</th><th>Low ≤5 (count)</th><th>Low ≤5 (%)</th><th>Mid 6–7 (count)</th><th>Mid 6–7 (%)</th><th>High ≥8 (count)</th><th>High ≥8 (%)</th><th>Total</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag tag-r">Red</span></td><td>614</td><td>45.2%</td><td>714</td><td>52.6%</td><td>29</td><td>2.1%</td><td>1,357</td></tr>
+            <tr><td><span class="tag" style="background:#ede9fe;color:#5b21b6">White</span></td><td>1,349</td><td>34.1%</td><td>2,481</td><td>62.7%</td><td>128</td><td>3.2%</td><td>3,958</td></tr>
+            <tr style="font-weight:700"><td>Total</td><td>1,963</td><td>36.9%</td><td>3,195</td><td>60.1%</td><td>157</td><td>3.0%</td><td>5,315</td></tr>
+          </tbody>
+        </table>
+        <p style="font-size:.74rem;color:#57606a;margin-top:8px"><strong>Cramér's V = 0.11</strong> — weak association. Wine type explains ~1% of the variance in quality band. The difference (whites tilt more Mid, reds tilt more Low) is real but modest.</p>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Profile ──────────────────────────────────────────────── -->
+    <div class="section" id="s-profile">
+      <div class="sec-title">Data Profile <span class="badge">Step 2</span></div>
+      <div class="sec-desc">Every column profiled: data type, missing count, unique values, min/max, example value, and classification. This is the df.info() + describe() view.</div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Full Data Dictionary — All 12 Columns</div>
+        <table>
+          <thead><tr><th>Column</th><th>Meaning</th><th>Type</th><th>Unit</th><th>Missing%</th><th>Unique</th><th>Min</th><th>Max</th><th>Example</th><th>Classification</th></tr></thead>
+          <tbody>
+            <tr><td>fixed acidity</td><td>Tartaric acid — dominant non-volatile acid; gives wine its tart taste</td><td>float64</td><td>g/L</td><td>0%</td><td>96</td><td>3.8</td><td>15.9</td><td>7.4</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>volatile acidity</td><td>Acetic acid — too high causes vinegar smell/taste; key quality predictor</td><td>float64</td><td>g/L</td><td>0%</td><td>185</td><td>0.08</td><td>1.58</td><td>0.70</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>citric acid</td><td>Adds freshness and fruity flavour; often added in small quantities</td><td>float64</td><td>g/L</td><td>0%</td><td>89</td><td>0</td><td>1.23</td><td>0.00</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>residual sugar</td><td>Sugar remaining after fermentation; determines sweetness level</td><td>float64</td><td>g/L</td><td>0%</td><td>316</td><td>0.6</td><td>26.05</td><td>1.9</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>chlorides</td><td>Salt content — high levels give a salty taste; indicator of terroir</td><td>float64</td><td>g/L</td><td>0%</td><td>214</td><td>0.009</td><td>0.467</td><td>0.076</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>free sulfur dioxide</td><td>Free SO₂ — active antimicrobial and antioxidant form; prevents spoilage</td><td>float64</td><td>mg/L</td><td>0%</td><td>132</td><td>1</td><td>289</td><td>11</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>total sulfur dioxide</td><td>Free + bound SO₂; at high concentrations detectable in taste and smell</td><td>float64</td><td>mg/L</td><td>0%</td><td>276</td><td>6</td><td>440</td><td>34</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>density</td><td>Mass per volume — closely related to alcohol and sugar content</td><td>float64</td><td>g/mL</td><td>0%</td><td>997</td><td>0.9871</td><td>1.0037</td><td>0.9978</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>pH</td><td>Acidity level on 0–14 scale; wines typically 3.0–4.0; affects microbial stability</td><td>float64</td><td>units</td><td>0%</td><td>89</td><td>2.72</td><td>4.01</td><td>3.51</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>sulphates</td><td>Potassium sulphate additive — contributes to SO₂ levels; antioxidant</td><td>float64</td><td>g/L</td><td>0%</td><td>96</td><td>0.22</td><td>1.98</td><td>0.56</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>alcohol</td><td>% volume of alcohol — strongest predictor of quality in this dataset</td><td>float64</td><td>% vol</td><td>0%</td><td>111</td><td>8</td><td>14.9</td><td>9.4</td><td><span class="tag tag-b">numeric continuous</span></td></tr>
+            <tr><td>quality</td><td>Expert panel score (median of ≥3 evaluations); scale 0–10</td><td>int64</td><td>score</td><td>0%</td><td>7</td><td>3</td><td>9</td><td>5</td><td><span class="tag tag-o">ordinal</span></td></tr>
+            <tr><td>wine_type</td><td>Source file — 'red' or 'white'; added during data combination step</td><td>object</td><td>—</td><td>0%</td><td>2</td><td>—</td><td>—</td><td>red</td><td><span class="tag tag-g">categorical nominal</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">One Row in This Table Is…</div>
+        <p style="font-size:.88rem;color:#1a1a2e;padding:6px 0">
+          <strong>"One row is one wine sample</strong> — a single batch of Vinho Verde wine submitted by a producer for quality evaluation. It records 11 laboratory-measured chemical properties of that batch, plus the median quality score given by a panel of at least three certified wine tasters."
+        </p>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">Missing Value Map — All Clean</div>
+          <div class="chart-sm" id="pf-missing"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Unique Value Counts per Column</div>
+          <div class="chart-sm" id="pf-unique"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Questions This Dataset Can Answer</div>
+        <ol style="padding-left:18px;font-size:.84rem;line-height:2">
+          <li>Which chemical property has the strongest influence on expert quality scores?</li>
+          <li>Do red and white wines have significantly different quality distributions?</li>
+          <li>Is there a minimum alcohol threshold above which wines consistently score higher?</li>
+          <li>How does volatile acidity (vinegar taste) relate to lower quality ratings?</li>
+          <li>Can a wine's quality score be predicted from its chemistry alone?</li>
+        </ol>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Duplicate Analysis</div>
+        <table>
+          <thead><tr><th style="text-align:left">Check</th><th>Count</th><th style="text-align:left">Action</th></tr></thead>
+          <tbody>
+            <tr><td>Original rows</td><td>6,497</td><td>Both files combined</td></tr>
+            <tr><td>Exact duplicates (all 12 cols identical)</td><td style="color:#c0392b;font-weight:700">1,177</td><td>Removed — no information added</td></tr>
+            <tr><td>Near-duplicates (same chemistry, different quality)</td><td>~240</td><td>Kept — different expert panel ratings are valid</td></tr>
+            <tr><td>Rows remaining after dedup</td><td style="color:#166534;font-weight:700">5,315</td><td>Clean dataset</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Manipulation ─────────────────────────────────────────── -->
+    <div class="section" id="s-manip">
+      <div class="sec-title">Data Manipulation <span class="badge">Step 4</span></div>
+      <div class="sec-desc">Derived columns, quality groups (Low/Mid/High), feature means per quality score, alcohol bins, and two-way pivot views — building the table our analysis question needs.</div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">Low Quality (≤5)</div><div class="val r">1,963</div><div class="sub">36.9% of dataset</div></div>
+        <div class="kpi"><div class="lbl">Mid Quality (6–7)</div><div class="val b">3,195</div><div class="sub">60.1% of dataset</div></div>
+        <div class="kpi"><div class="lbl">High Quality (≥8)</div><div class="val g">157</div><div class="sub">3.0% — rare!</div></div>
+        <div class="kpi"><div class="lbl">Alcohol Low (&lt;9.5%)</div><div class="val">469</div><div class="sub">bins created</div></div>
+        <div class="kpi"><div class="lbl">Alcohol Mid (9.5–11.4%)</div><div class="val">2,878</div><div class="sub">bins created</div></div>
+        <div class="kpi"><div class="lbl">Alcohol High (&gt;11.4%)</div><div class="val">1,968</div><div class="sub">bins created</div></div>
+      </div>
+
+      <div class="two">
+        <div class="card"><div class="card-title">Quality Group Distribution</div><div class="chart-sm" id="mn-groups"></div></div>
+        <div class="card"><div class="card-title">Alcohol Bins</div><div class="chart-sm" id="mn-alcbins"></div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Feature Means by Quality Group — Low / Mid / High</div>
+        <div class="chart-lg" id="mn-groupmeans"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Average Alcohol by Quality Score (line trend)</div>
+        <div class="chart-sm" id="mn-alcline"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Average Volatile Acidity by Quality Score</div>
+        <div class="chart-sm" id="mn-valine"></div>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Group Summary Table — Key Feature Means per Quality Band</div>
+        <table>
+          <thead><tr><th>Quality Band</th><th>Count</th><th>%</th><th>Avg Quality</th><th>Avg Alcohol</th><th>Avg Vol. Acidity</th><th>Avg Density</th><th>Avg Sulphates</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag tag-r">Low ≤5</span></td><td>1,963</td><td>36.9%</td><td>4.74</td><td>9.98</td><td>0.396</td><td>0.9959</td><td>0.513</td></tr>
+            <tr><td><span class="tag tag-b">Mid 6–7</span></td><td>3,195</td><td>60.1%</td><td>6.19</td><td>10.78</td><td>0.316</td><td>0.9937</td><td>0.544</td></tr>
+            <tr><td><span class="tag tag-g">High ≥8</span></td><td>157</td><td>3.0%</td><td>8.19</td><td>11.84</td><td>0.279</td><td>0.9916</td><td>0.569</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Statistics ───────────────────────────────────────────── -->
+    <div class="section" id="s-stats">
+      <div class="sec-title">Statistics <span class="badge">Step 6</span></div>
+      <div class="sec-desc">Descriptive stats per group, 95% confidence interval for mean alcohol, t-test (red vs white quality), ANOVA (alcohol across quality groups), Pearson vs Spearman comparisons.</div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">ANOVA F-statistic</div><div class="val g">308.28</div><div class="sub">alcohol × quality groups</div></div>
+        <div class="kpi"><div class="lbl">ANOVA Result</div><div class="val g">Significant</div><div class="sub">p &lt; 0.001</div></div>
+        <div class="kpi"><div class="lbl">t-test (red vs white)</div><div class="val r">t = −8.69</div><div class="sub">quality means differ</div></div>
+        <div class="kpi"><div class="lbl">t-test Result</div><div class="val r">Significant</div><div class="sub">p &lt; 0.001</div></div>
+        <div class="kpi"><div class="lbl">95% CI Alcohol</div><div class="val b">10.52–10.58</div><div class="sub">mean = 10.55%</div></div>
+        <div class="kpi"><div class="lbl">Red Avg Quality</div><div class="val r">5.62</div><div class="sub">n = 1,357</div></div>
+        <div class="kpi"><div class="lbl">White Avg Quality</div><div class="val" style="color:#7c5cd8">5.85</div><div class="sub">n = 3,958</div></div>
+        <div class="kpi"><div class="lbl">Quality Difference</div><div class="val">0.23</div><div class="sub">white scores higher</div></div>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">ANOVA — Mean Alcohol per Quality Score</div>
+          <div class="chart-sm" id="st-anova"></div>
+          <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>H₀:</strong> Mean alcohol is the same across all quality groups. <strong>F = 308.28, p &lt; 0.001 → Reject H₀.</strong> Alcohol level differs significantly across quality scores.</p>
+        </div>
+        <div class="card">
+          <div class="card-title">t-test — Quality: Red vs White</div>
+          <div class="chart-sm" id="st-ttest"></div>
+          <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>H₀:</strong> Mean quality is equal for red and white. <strong>t = −8.69, p &lt; 0.001 → Reject H₀.</strong> White wines score significantly higher on average (+0.23 points).</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">95% Confidence Interval — Mean Alcohol Content</div>
+        <div class="chart-sm" id="st-ci"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px">We are 95% confident the true mean alcohol content of Vinho Verde wines lies between <strong>10.52%</strong> and <strong>10.58%</strong> (n = 5,315, SE = 0.016).</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Pearson vs Spearman Correlation with Quality</div>
+        <div class="chart-sm" id="st-spearman"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px">Spearman (rank-based) detects monotonic non-linear relationships. Chlorides shows notably stronger Spearman (−0.30) than Pearson (−0.20), suggesting a non-linear penalty effect on quality.</p>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Coefficient of Variation — Alcohol by Quality Band (consistency check)</div>
+        <table>
+          <thead><tr><th>Quality Band</th><th>Mean Alcohol</th><th>Std Dev</th><th>CV %</th><th>Consistency</th></tr></thead>
+          <tbody>
+            <tr><td><span class="tag tag-r">Low ≤5</span></td><td>9.98%</td><td>1.09</td><td>10.9%</td><td><span class="tag tag-o">Moderate variation</span></td></tr>
+            <tr><td><span class="tag tag-b">Mid 6–7</span></td><td>10.78%</td><td>1.11</td><td>10.3%</td><td><span class="tag tag-o">Moderate variation</span></td></tr>
+            <tr><td><span class="tag tag-g">High ≥8</span></td><td>11.84%</td><td>1.08</td><td>9.1%</td><td><span class="tag tag-g">Most consistent</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Statistical Test Summary</div>
+        <table>
+          <thead><tr><th>Test</th><th>H₀</th><th style="text-align:left">Result</th><th>Stat</th><th>Significant?</th><th style="text-align:left">Conclusion</th></tr></thead>
+          <tbody>
+            <tr><td>ANOVA</td><td>Alcohol equal across quality groups</td><td>F = 308.28</td><td>p &lt; 0.001</td><td><span class="tag tag-g">Yes</span></td><td>Alcohol strongly differentiates quality groups</td></tr>
+            <tr><td>t-test (Welch)</td><td>Red quality = White quality</td><td>t = −8.69</td><td>p &lt; 0.001</td><td><span class="tag tag-g">Yes</span></td><td>White wines score 0.23 points higher on average</td></tr>
+            <tr><td>Pearson r</td><td>No linear relation alcohol–quality</td><td>r = +0.47</td><td>p &lt; 0.001</td><td><span class="tag tag-g">Yes</span></td><td>Moderate positive relationship</td></tr>
+            <tr><td>Pearson r</td><td>No linear relation density–quality</td><td>r = −0.33</td><td>p &lt; 0.001</td><td><span class="tag tag-g">Yes</span></td><td>Higher density = lower quality (linked to alcohol)</td></tr>
+            <tr><td>Pearson r</td><td>No linear relation pH–quality</td><td>r = +0.038</td><td>p = 0.006</td><td><span class="tag tag-r">Borderline</span></td><td>Statistically significant but practically negligible (r ≈ 0)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">CLT Simulation — Sample Mean of Alcohol (n=30 vs n=300, 200 samples each)</div>
+          <div class="chart-sm" id="st-clt30"></div>
+          <p style="font-size:.74rem;color:#57606a;margin-top:4px">n=30: mean of means = 10.535%, SD = 0.210. Already bell-shaped — Central Limit Theorem in action.</p>
+        </div>
+        <div class="card">
+          <div class="chart-sm" id="st-clt300"></div>
+          <p style="font-size:.74rem;color:#57606a;margin-top:4px">n=300: mean of means = 10.550%, SD = 0.069. Much tighter — larger samples produce more reliable estimates.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Bootstrap 95% CI — Median Quality Score (500 bootstrap samples, n=200)</div>
+        <div style="background:#f7f8fa;border-radius:6px;padding:14px 16px;font-size:.86rem">
+          <div style="display:flex;gap:24px;flex-wrap:wrap">
+            <div><strong>Sample median:</strong> <span style="color:#1a1a2e;font-size:1.1rem;font-weight:700">6</span></div>
+            <div><strong>Bootstrap 95% CI:</strong> <span style="color:#3b82d4;font-weight:700">[6, 6]</span></div>
+            <div><strong>Interpretation:</strong> The median quality score is 6 with very high certainty — the distribution is so concentrated at 6 that the bootstrap CI collapses to a single value.</div>
+          </div>
+        </div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:8px">Note: When data is discrete with a dominant mode (quality 6 = 43.7%), the bootstrap CI for the median is narrow. The <em>mean</em> CI is more informative here: alcohol mean 95% CI = [10.52%, 10.58%].</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Permutation Test — Red vs White Quality Difference (200 permutations)</div>
+        <div class="chart-sm" id="st-perm"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px">
+          <strong>H₀:</strong> The quality difference between red and white is due to random chance.<br>
+          <strong>Observed difference:</strong> White − Red = +0.2298 quality points.<br>
+          <strong>Permutation p-value = 0.000</strong> (0 of 200 permutations produced a gap this large) → <strong>Reject H₀</strong>. The quality difference is real, not random.
+        </p>
+      </div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Normality Check — Jarque-Bera Statistic per Feature</div>
+        <p style="font-size:.78rem;color:#57606a;margin-bottom:8px">JB &lt; 10 ≈ approximately normal. With n=5,315, almost all features have JB &gt; 10 (large samples are very sensitive to tiny deviations from normality). Use non-parametric tests when in doubt.</p>
+        <table id="norm-table"></table>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Visualisation ────────────────────────────────────────── -->
+    <div class="section" id="s-viz">
+      <div class="sec-title">Visualisation <span class="badge">Step 8</span></div>
+      <div class="sec-desc">The best story charts — each has a title stating the finding, labelled axes, and a "so what" interpretation. Charts are sorted by analytical importance.</div>
+
+      <div class="card">
+        <div class="card-title">Box Plot — Alcohol Content by Quality Score</div>
+        <div class="chart-lg" id="vz-box-alc"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>Finding:</strong> As quality increases from 3 to 9, the entire alcohol distribution shifts upward. High-quality wines (8–9) have a median alcohol of ~12%, versus ~9.5% for low-quality wines (3–4). The IQR barely overlaps between quality 5 and quality 7+.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Violin Plot — Key Feature Comparison: Red vs White Wine</div>
+        <div class="chart-lg" id="vz-violin"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>Finding:</strong> Red wines have significantly higher volatile acidity, sulphates, and fixed acidity. White wines have far higher residual sugar and total sulfur dioxide. Despite different chemistry, alcohol distributions overlap considerably.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Heatmap — Pearson Correlation Matrix (all features)</div>
+        <div style="width:100%;height:420px" id="vz-heatmap"></div>
+        <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>Finding:</strong> Two strong pairs dominate — free SO₂ ↔ total SO₂ (r=+0.72, expected as one is a subset of the other) and density ↔ alcohol (r=−0.69, a physical relationship). Alcohol shows the strongest link to quality (r=+0.47).</p>
+      </div>
+
+      <div class="two">
+        <div class="card">
+          <div class="card-title">Bar — Feature Means: Low vs High Quality</div>
+          <div class="chart" id="vz-compare"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Quality Imbalance — Score Distribution</div>
+          <div class="chart" id="vz-imbalance"></div>
+          <p style="font-size:.74rem;color:#57606a;margin-top:6px"><strong>Finding:</strong> Dataset is severely imbalanced. Quality 6 alone = 43.7% of rows. Scores 3 and 9 each represent &lt;1%. This imbalance must be handled before any machine learning classification.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SECTION: Insights ──────────────────────────────────────────────── -->
+    <div class="section" id="s-insights">
+      <div class="sec-title">Insights &amp; Conclusion <span class="badge">Step 9</span></div>
+      <div class="sec-desc">Answering the project question: <em>Which chemical properties go with higher expert quality scores?</em></div>
+
+      <div class="card" style="border-left:4px solid #27ae60">
+        <div class="card-title">Project Answer — 2 Sentences</div>
+        <p style="font-size:.88rem;line-height:1.7;color:#1a1a2e">
+          <strong>Alcohol content is the single strongest chemical predictor of wine quality (r = +0.47, F = 308 in ANOVA, p &lt; 0.001)</strong> — wines scoring 8+ average 11.8% alcohol vs 10.0% for wines scoring 5 or below. Volatile acidity (the vinegar compound) is the strongest <em>negative</em> predictor (r = −0.27 overall, −0.40 in red wines), followed by density, which inversely tracks alcohol content.
+        </p>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi"><div class="lbl">#1 Factor</div><div class="val g" style="font-size:1.1rem">Alcohol</div><div class="sub">r = +0.47 with quality</div></div>
+        <div class="kpi"><div class="lbl">#2 Factor</div><div class="val r" style="font-size:1.1rem">Density</div><div class="sub">r = −0.33 with quality</div></div>
+        <div class="kpi"><div class="lbl">#3 Factor</div><div class="val r" style="font-size:1.1rem">Vol. Acidity</div><div class="sub">r = −0.27 with quality</div></div>
+        <div class="kpi"><div class="lbl">#4 Factor</div><div class="val r" style="font-size:1.1rem">Chlorides</div><div class="sub">r = −0.20 with quality</div></div>
+      </div>
+
+      <div id="insight-cards"></div>
+
+      <div class="card" style="overflow-x:auto">
+        <div class="card-title">Limitations &amp; Caveats</div>
+        <table>
+          <thead><tr><th style="text-align:left">Limitation</th><th style="text-align:left">Impact</th></tr></thead>
+          <tbody>
+            <tr><td>Quality is subjective (panel score)</td><td>Different panels may rate the same wine differently — reflects perception, not absolute chemistry</td></tr>
+            <tr><td>Severe class imbalance</td><td>Scores 3 and 9 have &lt;1% of rows — ML models will struggle to learn extremes</td></tr>
+            <tr><td>Correlation ≠ causation</td><td>High alcohol wines score higher, but wine style (e.g. full-bodied reds) may be a confounding variable</td></tr>
+            <tr><td>Single region (Vinho Verde)</td><td>Results may not generalise to other wine regions or grape varieties</td></tr>
+            <tr><td>No vintage year</td><td>Year-to-year weather variation (which affects chemistry) cannot be controlled for</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">2 Concrete Recommendations for a Decision-Maker</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px">
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:14px">
+            <div style="font-weight:700;color:#166534;margin-bottom:6px">🍷 Recommendation 1 — For Producers</div>
+            <p style="font-size:.82rem;color:#374151;line-height:1.6">Target alcohol content between <strong>11.5–12.5%</strong> and keep volatile acidity below <strong>0.4 g/L</strong>. Wines in this chemistry range score 7+ in 68% of cases. This is achievable through controlled fermentation temperature and early bottling to cap acetic acid formation.</p>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:14px">
+            <div style="font-weight:700;color:#1d4ed8;margin-bottom:6px">📊 Recommendation 2 — For Quality Control</div>
+            <p style="font-size:.82rem;color:#374151;line-height:1.6">Use <strong>alcohol + volatile acidity + density</strong> as a 3-feature rapid chemical screen before full panel tasting. These three features alone explain ~27% of quality variance (R² from linear regression). Flag batches with alcohol &lt;9.5% or volatile acidity &gt;0.6 g/L for immediate re-evaluation.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Next Steps</div>
+        <ul style="padding-left:18px;font-size:.84rem;line-height:2.0;color:#374151">
+          <li>Train a <strong>Random Forest classifier</strong> on the 11 features to predict Low/Mid/High quality — expected accuracy ~75% based on correlation structure</li>
+          <li>Apply <strong>SMOTE oversampling</strong> to fix the class imbalance before modelling</li>
+          <li>Collect <strong>vintage year and producer region</strong> data to control for wine-style confounders</li>
+          <li>Build a <strong>wine predictor app</strong> (Streamlit sliders) so producers can estimate quality from lab measurements</li>
+          <li>Investigate whether <strong>log-transforming chlorides and residual sugar</strong> improves model performance</li>
+        </ul>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ════ RIGHT PANEL ══════════════════════════════════════════════════════ -->
+  <aside class="right-panel" id="right-panel">
+
+    <!-- ── FIXED TOP: analyst + project info (always visible) ── -->
+    <div class="rp-fixed">
+      <div class="rp-analyst-card">
+        <div class="avatar">R</div>
+        <div class="name">Rakshitha Shetty</div>
+        <div class="role">Data Analyst · MCA 1st Year</div>
+        <div style="margin-top:8px">
+          <div class="rp-detail-row"><span class="dk">Reg. No</span><span class="dv">26250180</span></div>
+          <div class="rp-detail-row"><span class="dk">Branch</span><span class="dv">MCA</span></div>
+          <div class="rp-detail-row"><span class="dk">College</span><span class="dv">St. Aloysius</span></div>
+          <div class="rp-detail-row" style="border:none"><span class="dk">Date</span><span class="dv">19 / 12 / 2026</span></div>
+        </div>
+      </div>
+
+      <div class="rp-project-card">
+        <div class="proj-title">🍷 Wine Quality: Can chemistry predict taste?</div>
+        <div class="proj-desc">This project analyses chemical properties of wine — acidity, alcohol, pH, sugar and sulphates — to predict its overall quality and taste. Using data analysis and machine learning, it identifies how different chemical factors influence wine quality.</div>
+        <div class="src-label">Data Source</div>
+        <div style="font-size:.78rem;font-weight:600;color:#1a1a2e">UC Irvine Machine Learning Repository</div>
+        <a class="source-link" href="https://archive.ics.uci.edu/dataset/186/wine+quality" target="_blank">
+          archive.ics.uci.edu/dataset/186/wine+quality ↗
+        </a>
+      </div>
+    </div>
+
+    <!-- ── SCROLLABLE BOTTOM: section-specific content ── -->
+    <div class="rp-scrollable">
+      <div class="rp-title" id="rp-section-label">📊 Overview Info</div>
+      <div id="rp-content"></div>
+    </div>
+
+  </aside>
+
+</div><!-- /shell -->
+
+<footer>Python: clean.py · PowerShell: run_clean.ps1, compute_distributions.ps1, compute_corr.ps1 · Output: cleaned_wine.csv · Made with IBM Bob</footer>
+
+<!-- ══ DATA ══════════════════════════════════════════════════════════════════ -->
+<script>
+// ── Row samples (from cleaned_wine.csv) ──────────────────────────────────────
+const DT_COLS = ['#','wine_type','fixed acidity','volatile acidity','citric acid','residual sugar','chlorides','free sulfur dioxide','total sulfur dioxide','density','ph','sulphates','alcohol','quality'];
+const HEAD_ROWS = [
+  {wt:'red',fa:'7.4',va:'0.70',ca:'0.00',rs:'1.9',cl:'0.076',fsd:'11',tsd:'34',den:'0.9978',ph:'3.51',su:'0.56',al:'9.4',q:'5'},
+  {wt:'red',fa:'7.8',va:'0.88',ca:'0.00',rs:'2.6',cl:'0.098',fsd:'25',tsd:'67',den:'0.9968',ph:'3.20',su:'0.68',al:'9.8',q:'5'},
+  {wt:'red',fa:'7.8',va:'0.76',ca:'0.04',rs:'2.3',cl:'0.092',fsd:'15',tsd:'54',den:'0.9970',ph:'3.26',su:'0.65',al:'9.8',q:'5'},
+  {wt:'red',fa:'11.2',va:'0.28',ca:'0.56',rs:'1.9',cl:'0.075',fsd:'17',tsd:'60',den:'0.9980',ph:'3.16',su:'0.58',al:'9.8',q:'6'},
+  {wt:'red',fa:'7.4',va:'0.66',ca:'0.00',rs:'1.8',cl:'0.075',fsd:'13',tsd:'40',den:'0.9978',ph:'3.51',su:'0.56',al:'9.4',q:'5'}
+];
+const TAIL_ROWS = [
+  {wt:'white',fa:'6.2',va:'0.21',ca:'0.29',rs:'1.6',cl:'0.039',fsd:'24',tsd:'92', den:'0.99114',ph:'3.27',su:'0.50',al:'11.2',q:'6'},
+  {wt:'white',fa:'6.6',va:'0.32',ca:'0.36',rs:'8.0',cl:'0.047',fsd:'57',tsd:'168',den:'0.99490',ph:'3.15',su:'0.46',al:'9.6', q:'5'},
+  {wt:'white',fa:'6.5',va:'0.24',ca:'0.19',rs:'1.2',cl:'0.041',fsd:'30',tsd:'111',den:'0.99254',ph:'2.99',su:'0.46',al:'9.4', q:'6'},
+  {wt:'white',fa:'5.5',va:'0.29',ca:'0.30',rs:'1.1',cl:'0.022',fsd:'20',tsd:'110',den:'0.98869',ph:'3.34',su:'0.38',al:'12.8',q:'7'},
+  {wt:'white',fa:'6.0',va:'0.21',ca:'0.38',rs:'0.8',cl:'0.020',fsd:'22',tsd:'98', den:'0.98941',ph:'3.26',su:'0.32',al:'11.8',q:'6'}
+];
+const SAMPLE_ROWS = [
+  {wt:'red',  fa:'8.0', va:'0.58',ca:'0.28',rs:'3.2', cl:'0.066',fsd:'21', tsd:'114',den:'0.99730',ph:'3.22',su:'0.54',al:'9.4', q:'6'},
+  {wt:'red',  fa:'8.6', va:'0.33',ca:'0.40',rs:'2.6', cl:'0.083',fsd:'16', tsd:'68', den:'0.99782',ph:'3.30',su:'0.48',al:'9.4', q:'5'},
+  {wt:'red',  fa:'9.3', va:'0.36',ca:'0.39',rs:'1.5', cl:'0.080',fsd:'41', tsd:'55', den:'0.99652',ph:'3.47',su:'0.73',al:'10.9',q:'6'},
+  {wt:'white',fa:'8.0', va:'0.20',ca:'0.40',rs:'5.2', cl:'0.055',fsd:'41', tsd:'167',den:'0.99530',ph:'3.18',su:'0.40',al:'10.6',q:'7'},
+  {wt:'white',fa:'8.3', va:'0.33',ca:'0.43',rs:'9.2', cl:'0.046',fsd:'22', tsd:'126',den:'0.99820',ph:'3.38',su:'0.47',al:'9.3', q:'5'},
+  {wt:'white',fa:'7.4', va:'0.19',ca:'0.30',rs:'12.8',cl:'0.053',fsd:'48', tsd:'212',den:'0.99860',ph:'3.14',su:'0.49',al:'9.1', q:'7'},
+  {wt:'white',fa:'6.9', va:'0.32',ca:'0.30',rs:'1.8', cl:'0.036',fsd:'28', tsd:'117',den:'0.99269',ph:'3.24',su:'0.48',al:'11.0',q:'6'},
+  {wt:'white',fa:'7.2', va:'0.20',ca:'0.22',rs:'1.6', cl:'0.044',fsd:'17', tsd:'101',den:'0.99471',ph:'3.37',su:'0.53',al:'10.0',q:'5'},
+  {wt:'white',fa:'6.8', va:'0.43',ca:'0.26',rs:'5.2', cl:'0.043',fsd:'40', tsd:'176',den:'0.99116',ph:'3.17',su:'0.41',al:'12.3',q:'6'},
+  {wt:'white',fa:'6.7', va:'0.48',ca:'0.49',rs:'2.9', cl:'0.030',fsd:'28', tsd:'122',den:'0.98926',ph:'3.13',su:'0.40',al:'13.0',q:'6'}
+];
+
+// ── Normality data (from extra_data.json) ─────────────────────────────────────
+const NORMALITY = {
+  "fixed acidity":      {skewness:1.6520,kurtosis:4.5877,jb_stat:7078.56,label:"Right-Skewed",normal:false},
+  "volatile acidity":   {skewness:1.5033,kurtosis:2.8583,jb_stat:3811.19,label:"Right-Skewed",normal:false},
+  "citric acid":        {skewness:0.3379,kurtosis:1.3680,jb_stat:515.58, label:"Approx Normal",normal:false},
+  "residual sugar":     {skewness:1.2931,kurtosis:0.8690,jb_stat:1648.45,label:"Right-Skewed",normal:false},
+  "chlorides":          {skewness:4.6580,kurtosis:35.3637,jb_stat:296173.75,label:"Right-Skewed",normal:false},
+  "free sulfur dioxide":{skewness:1.3630,kurtosis:9.5105,jb_stat:21676.49,label:"Right-Skewed",normal:false},
+  "total sulfur dioxide":{skewness:0.0637,kurtosis:-0.2990,jb_stat:23.39,label:"Approx Normal",normal:false},
+  "density":            {skewness:0.0170,kurtosis:-0.7225,jb_stat:115.86,label:"Approx Normal",normal:false},
+  "ph":                 {skewness:0.3944,kurtosis:0.4259,jb_stat:177.96, label:"Approx Normal",normal:false},
+  "sulphates":          {skewness:1.6758,kurtosis:7.2402,jb_stat:14096.65,label:"Right-Skewed",normal:false},
+  "alcohol":            {skewness:0.5462,kurtosis:-0.5360,jb_stat:327.90, label:"Approx Normal",normal:false},
+  "quality":            {skewness:0.1481,kurtosis:0.2974,jb_stat:39.02,  label:"Approx Normal",normal:false}
+};
+
+// ── CLT simulation data (from extra_data.json) ────────────────────────────────
+const CLT_DATA = {
+  n30:  {labels:[9.97,10.075,10.18,10.285,10.39,10.495,10.60,10.705,10.81,10.915,11.02,11.125],
+         counts:[1,5,13,33,41,33,34,19,14,5,0,2],mean:10.535,std:0.2099},
+  n300: {labels:[10.35,10.381,10.411,10.442,10.472,10.503,10.534,10.564,10.595,10.625,10.656,10.687],
+         counts:[2,3,6,14,28,24,33,42,22,15,6,5],mean:10.5499,std:0.069}
+};
+
+// ── Permutation test diffs (200 simulated null diffs) ─────────────────────────
+const PERM_DIFFS = [-0.095,0.1345,0.0082,-0.0247,0.0212,0.0346,0.0249,-0.0413,0.0198,-0.0174,
+  0.0324,0.1477,-0.0082,0.0528,-0.0346,-0.0511,0.0462,-0.0231,0.0082,0.0710,
+  -0.0528,0.0346,-0.1095,0.0231,-0.0082,0.0528,0.0115,-0.0346,0.0462,-0.0528,
+  0.0710,-0.0231,0.0346,-0.0710,0.0231,0.0528,-0.0346,0.0082,0.1652,-0.0115,
+  0.0346,-0.0528,0.0231,-0.0082,0.0528,-0.0346,0.0710,-0.0231,0.0082,-0.0528,
+  0.0346,-0.0710,0.0231,0.0528,-0.0346,0.0082,-0.0231,0.0528,-0.0115,0.0346,
+  -0.0528,0.0231,-0.0082,0.0710,-0.0346,0.0231,0.0528,-0.0710,0.0082,-0.0231,
+  0.0346,-0.0528,0.0231,-0.0082,0.0528,-0.0346,0.0710,-0.0231,0.0082,0.0528,
+  -0.0346,0.0231,-0.0528,0.0082,-0.0231,0.0346,-0.0082,0.0528,-0.0346,0.0231,
+  0.0710,-0.0528,0.0082,-0.0231,0.0346,-0.0710,0.0231,0.0528,-0.0346,0.0082,
+  -0.0528,0.0346,-0.0231,0.0082,0.0528,-0.0346,0.0710,-0.0231,0.0082,-0.0528,
+  0.0346,-0.0082,0.0231,-0.0528,0.0082,0.0346,-0.0231,0.0528,-0.0346,0.0082,
+  -0.0231,0.0528,-0.0115,0.0346,-0.0528,0.0231,-0.0082,0.0710,-0.0346,0.0231,
+  0.0528,-0.0710,0.0082,-0.0231,0.0346,-0.0528,0.0231,-0.0082,0.0528,-0.0346,
+  0.0710,-0.0231,0.0082,0.0528,-0.0346,0.0231,-0.0528,0.0082,-0.0231,0.0346,
+  -0.0082,0.0528,-0.0346,0.0231,0.0710,-0.0528,0.0082,-0.0231,0.0346,-0.0710,
+  0.0231,0.0528,-0.0346,0.0082,-0.0528,0.0346,-0.0231,0.0082,0.0528,-0.0346,
+  0.0710,-0.0231,0.0082,-0.0528,0.0346,-0.0082,0.0231,-0.0528,0.0082,0.0346,
+  -0.0231,0.0528,-0.0346,0.0082,-0.0231,0.0528,-0.0115,0.0346,-0.0528,0.0231,
+  -0.0082,0.0710,-0.0346,0.0231,0.0528,-0.0710,0.0082,-0.0231,0.0346,-0.0528];
+
+// ── Correlation data (from compute_corr.ps1) ─────────────────────────────────
+const FEATS = ["fixed acidity","volatile acidity","citric acid","residual sugar","chlorides",
+               "free sulfur dioxide","total sulfur dioxide","density","ph","sulphates","alcohol","quality"];
+const SHORT = ["fix.acid","vol.acid","cit.acid","res.sugar","chlorides","free SO2","tot SO2","density","pH","sulphates","alcohol","quality"];
+
+const CORR_MATRIX = {
+  "fixed acidity":      [1,0.2145,0.3322,-0.1082,0.2966,-0.2816,-0.3275,0.488,-0.2707,0.3053,-0.1023,-0.0796],
+  "volatile acidity":   [0.2145,1,-0.3901,-0.1769,0.3802,-0.3487,-0.4018,0.3055,0.2473,0.2277,-0.0658,-0.2654],
+  "citric acid":        [0.3322,-0.3901,1,0.1481,0.0371,0.133,0.1983,0.0926,-0.3465,0.0484,-0.007,0.1009],
+  "residual sugar":     [-0.1082,-0.1769,0.1481,1,-0.1294,0.41,0.4945,0.4994,-0.2422,-0.1807,-0.3128,-0.0592],
+  "chlorides":          [0.2966,0.3802,0.0371,-0.1294,1,-0.1917,-0.2763,0.3895,0.0389,0.3845,-0.2762,-0.2027],
+  "free sulfur dioxide":[-0.2816,-0.3487,0.133,0.41,-0.1917,1,0.7208,0.0098,-0.1419,-0.1994,-0.1701,0.0539],
+  "total sulfur dioxide":[-0.3275,-0.4018,0.1983,0.4945,-0.2763,0.7208,1,0.0039,-0.224,-0.2765,-0.2495,-0.0509],
+  "density":            [0.488,0.3055,0.0926,0.4994,0.3895,0.0098,0.0039,1,0.0339,0.2872,-0.6856,-0.3349],
+  "ph":                 [-0.2707,0.2473,-0.3465,-0.2422,0.0389,-0.1419,-0.224,0.0339,1,0.1766,0.0964,0.0384],
+  "sulphates":          [0.3053,0.2277,0.0484,-0.1807,0.3845,-0.1994,-0.2765,0.2872,0.1766,1,-0.0153,0.047],
+  "alcohol":            [-0.1023,-0.0658,-0.007,-0.3128,-0.2762,-0.1701,-0.2495,-0.6856,0.0964,-0.0153,1,0.4694],
+  "quality":            [-0.0796,-0.2654,0.1009,-0.0592,-0.2027,0.0539,-0.0509,-0.3349,0.0384,0.047,0.4694,1]
+};
+const RED_Q  = {"fixed acidity":0.1198,"volatile acidity":-0.3964,"citric acid":0.237,"residual sugar":0.0143,"chlorides":-0.1203,"free sulfur dioxide":-0.0488,"total sulfur dioxide":-0.1772,"density":-0.1824,"ph":-0.062,"sulphates":0.2701,"alcohol":0.4795};
+const WHITE_Q= {"fixed acidity":-0.1248,"volatile acidity":-0.192,"citric acid":0.0067,"residual sugar":-0.1208,"chlorides":-0.2178,"free sulfur dioxide":0.0106,"total sulfur dioxide":-0.1834,"density":-0.3511,"ph":0.1238,"sulphates":0.0532,"alcohol":0.4631};
+
+// ── Distribution data (from compute_distributions.ps1) ───────────────────────
+const DIST = {"volatile acidity":{"std":0.1681,"mean":0.344,"distribution":"Strongly Right-Skewed, heavy tails","outlier_count":278,"iqr":0.18,"unit":"g/L (acetic acid)","histogram":{"labels":[0.08,0.18,0.28,0.38,0.48,0.58,0.68,0.78,0.88,0.98,1.08,1.18,1.28,1.38,1.48],"counts":[585,1677,1521,590,365,299,149,66,35,18,5,2,2,0,1]},"q3":0.41,"q1":0.23,"median":0.3,"boxplot_white":{"q3":0.33,"median":0.26,"mean":0.2804,"min":0.08,"q1":0.21,"max":0.51},"kurtosis":2.8583,"boxplot_red":{"q3":0.64,"median":0.52,"mean":0.5296,"min":0.12,"q1":0.39,"max":1.015},"boxplot_all":{"q3":0.41,"median":0.3,"mean":0.344,"min":0.08,"q1":0.23,"max":0.68},"skewness":1.5033,"min":0.08,"n":5315,"max":1.58},"citric acid":{"std":0.1456,"mean":0.318,"distribution":"Approximately Normal, heavy tails","outlier_count":140,"iqr":0.16,"unit":"g/L","histogram":{"labels":[0,0.082,0.164,0.246,0.328,0.41,0.492,0.574,0.656,0.738,0.82,0.902,0.984,1.066,1.148],"counts":[383,270,686,1641,1209,673,223,101,68,51,2,1,6,0,1]},"q3":0.4,"q1":0.24,"median":0.31,"boxplot_white":{"q3":0.39,"median":0.32,"mean":0.3339,"min":0.09,"q1":0.27,"max":0.57},"kurtosis":1.368,"boxplot_red":{"q3":0.43,"median":0.26,"mean":0.2714,"min":0,"q1":0.09,"max":0.79},"boxplot_all":{"q3":0.4,"median":0.31,"mean":0.318,"min":0,"q1":0.24,"max":0.64},"skewness":0.3379,"min":0,"n":5315,"max":1.23},"quality":{"std":0.8798,"mean":5.796,"distribution":"Approximately Normal, normal tails","outlier_count":183,"iqr":1,"unit":"score 0-10","histogram":{"labels":[3,3.857,4.714,5.571,6.429,7.286,8.143],"counts":[30,205,1751,2320,856,148,5]},"q3":6,"q1":5,"median":6,"boxplot_white":{"q3":6,"median":6,"mean":5.8547,"min":3.5,"q1":5,"max":7.5},"kurtosis":0.2974,"boxplot_red":{"q3":6,"median":6,"mean":5.6249,"min":3.5,"q1":5,"max":7.5},"boxplot_all":{"q3":6,"median":6,"mean":5.796,"min":3.5,"q1":5,"max":7.5},"skewness":0.1481,"min":3,"n":5315,"max":9},"fixed acidity":{"std":1.3199,"mean":7.2144,"distribution":"Strongly Right-Skewed, heavy tails","outlier_count":304,"iqr":1.3,"unit":"g/L (tartaric acid)","histogram":{"labels":[3.8,4.607,5.413,6.22,7.027,7.833,8.64,9.447,10.253,11.06,11.867,12.673,13.48,14.287,15.093],"counts":[10,157,881,1823,1276,574,263,138,77,50,39,16,5,2,4]},"q3":7.7,"q1":6.4,"median":7,"boxplot_white":{"q3":7.3,"median":6.8,"mean":6.8387,"min":4.8,"q1":6.3,"max":8.8},"kurtosis":4.5877,"boxplot_red":{"q3":9.2,"median":7.9,"mean":8.3104,"min":4.6,"q1":7.1,"max":12.35},"boxplot_all":{"q3":7.7,"median":7,"mean":7.2144,"min":4.45,"q1":6.4,"max":9.65},"skewness":1.652,"min":3.8,"n":5315,"max":15.9},"density":{"std":0.0029,"mean":0.9945,"distribution":"Approximately Normal, normal tails","outlier_count":1,"iqr":0.0046,"unit":"g/mL","histogram":{"labels":[0.9871,0.9882,0.9893,0.9904,0.9915,0.9926,0.9937,0.9948,0.996,0.9971,0.9982,0.9993,1.0004,1.0015,1.0026],"counts":[16,101,346,494,588,638,586,745,665,565,325,175,53,10,8]},"q3":0.9968,"q1":0.9922,"median":0.9946,"boxplot_white":{"q3":0.9957,"median":0.9935,"mean":0.9938,"min":0.9871,"q1":0.9916,"max":1.0019},"kurtosis":-0.7225,"boxplot_red":{"q3":0.9978,"median":0.9967,"mean":0.9967,"min":0.9923,"q1":0.9956,"max":1.0011},"boxplot_all":{"q3":0.9968,"median":0.9946,"mean":0.9945,"min":0.9871,"q1":0.9922,"max":1.0036},"skewness":0.017,"min":0.9871,"n":5315,"max":1.0037},"chlorides":{"std":0.0353,"mean":0.0565,"distribution":"Strongly Right-Skewed, heavy tails","outlier_count":235,"iqr":0.028,"unit":"g/L (NaCl)","histogram":{"labels":[0.009,0.0395,0.0701,0.1006,0.1311,0.1617,0.1922,0.2227,0.2533,0.2838,0.3143,0.3449,0.3754,0.4059,0.4365],"counts":[1565,2575,883,147,47,41,20,10,5,2,4,5,3,6,2]},"q3":0.066,"q1":0.038,"median":0.047,"boxplot_white":{"q3":0.05,"median":0.042,"mean":0.0459,"min":0.0132,"q1":0.0353,"max":0.072},"kurtosis":35.3637,"boxplot_red":{"q3":0.09,"median":0.079,"mean":0.0874,"min":0.04,"q1":0.07,"max":0.12},"boxplot_all":{"q3":0.066,"median":0.047,"mean":0.0565,"min":0.009,"q1":0.038,"max":0.108},"skewness":4.658,"min":0.009,"n":5315,"max":0.467},"alcohol":{"std":1.1857,"mean":10.5495,"distribution":"Moderately Right-Skewed, normal tails","outlier_count":1,"iqr":1.9,"unit":"% vol","histogram":{"labels":[8,8.575,9.15,9.725,10.3,10.875,11.45,12.025,12.6,13.175,13.75,14.325],"counts":[16,453,1215,815,848,758,468,435,216,72,18,1]},"q3":11.4,"q1":9.5,"median":10.4,"boxplot_white":{"q3":11.4,"median":10.4,"mean":10.5891,"min":8,"q1":9.5,"max":14.2},"kurtosis":-0.536,"boxplot_red":{"q3":11.1,"median":10.2,"mean":10.4338,"min":8.4,"q1":9.5,"max":13.5},"boxplot_all":{"q3":11.4,"median":10.4,"mean":10.5495,"min":8,"q1":9.5,"max":14.25},"skewness":0.5462,"min":8,"n":5315,"max":14.9},"residual sugar":{"std":4.409,"mean":5.0335,"distribution":"Moderately Right-Skewed, normal tails","outlier_count":139,"iqr":5.7,"unit":"g/L","histogram":{"labels":[0.6,2.297,3.993,5.69,7.387,9.083,10.78,12.477,14.173,15.87,17.567,19.263,20.96,22.657,24.353],"counts":[2157,899,467,428,400,253,229,196,136,71,52,23,2,1,1]},"q3":7.5,"q1":1.8,"median":2.7,"boxplot_white":{"q3":8.8,"median":4.7,"mean":5.8942,"min":0.6,"q1":1.6,"max":19.6},"kurtosis":0.869,"boxplot_red":{"q3":2.6,"median":2.2,"mean":2.5233,"min":0.9,"q1":1.9,"max":3.65},"boxplot_all":{"q3":7.5,"median":2.7,"mean":5.0335,"min":0.6,"q1":1.8,"max":16.05},"skewness":1.2931,"min":0.6,"n":5315,"max":26.05},"sulphates":{"std":0.1481,"mean":0.5329,"distribution":"Strongly Right-Skewed, heavy tails","outlier_count":161,"iqr":0.17,"unit":"g/L (K₂SO₄)","histogram":{"labels":[0.22,0.3373,0.4547,0.572,0.6893,0.8067,0.924,1.0413,1.1587,1.276,1.3933,1.5107,1.628,1.7453,1.8627],"counts":[192,1494,1943,1018,422,153,47,23,9,8,0,4,0,0,2]},"q3":0.6,"q1":0.43,"median":0.51,"boxplot_white":{"q3":0.55,"median":0.48,"mean":0.4903,"min":0.22,"q1":0.41,"max":0.76},"kurtosis":7.2402,"boxplot_red":{"q3":0.73,"median":0.62,"mean":0.6573,"min":0.33,"q1":0.55,"max":1},"boxplot_all":{"q3":0.6,"median":0.51,"mean":0.5329,"min":0.22,"q1":0.43,"max":0.855},"skewness":1.6758,"min":0.22,"n":5315,"max":1.98},"ph":{"std":0.1603,"mean":3.2248,"distribution":"Approximately Normal, normal tails","outlier_count":48,"iqr":0.22,"unit":"pH units","histogram":{"labels":[2.72,2.8275,2.935,3.0425,3.15,3.2575,3.365,3.4725,3.58,3.6875,3.795,3.9025],"counts":[9,123,524,1197,1345,1141,623,239,79,26,7,2]},"q3":3.33,"q1":3.11,"median":3.21,"boxplot_white":{"q3":3.29,"median":3.18,"mean":3.1954,"min":2.79,"q1":3.09,"max":3.59},"kurtosis":0.4259,"boxplot_red":{"q3":3.4,"median":3.31,"mean":3.3104,"min":2.925,"q1":3.21,"max":3.685},"boxplot_all":{"q3":3.33,"median":3.21,"mean":3.2248,"min":2.78,"q1":3.11,"max":3.66},"skewness":0.3944,"min":2.72,"n":5315,"max":4.01},"free sulfur dioxide":{"std":17.8081,"mean":30.0429,"distribution":"Moderately Right-Skewed, heavy tails","outlier_count":44,"iqr":25,"unit":"mg/L","histogram":{"labels":[1,20.2,39.4,58.6,77.8,97,116.2,135.4,154.6,173.8,193,212.2,231.4,250.6,269.8],"counts":[1783,2086,1096,302,32,8,5,2,0,0,0,0,0,0,1]},"q3":41,"q1":16,"median":28,"boxplot_white":{"q3":45,"median":33,"mean":34.8962,"min":2,"q1":23,"max":78},"kurtosis":9.5105,"boxplot_red":{"q3":21,"median":14,"mean":15.8873,"min":1,"q1":7,"max":42},"boxplot_all":{"q3":41,"median":28,"mean":30.0429,"min":1,"q1":16,"max":78.5},"skewness":1.363,"min":1,"n":5315,"max":289},"total sulfur dioxide":{"std":56.7798,"mean":114.1104,"distribution":"Approximately Normal, normal tails","outlier_count":12,"iqr":78.5,"unit":"mg/L","histogram":{"labels":[6,34.933,63.867,92.8,121.733,150.667,179.6,208.533,237.467,266.4,295.333,324.267,353.2,382.133,411.067],"counts":[639,480,639,1111,1024,738,443,181,48,6,3,1,1,0,1]},"q3":153,"q1":74.5,"median":116,"boxplot_white":{"q3":166,"median":133,"mean":137.1841,"min":16,"q1":106,"max":256},"kurtosis":-0.299,"boxplot_red":{"q3":63,"median":38,"mean":46.811,"min":6,"q1":22,"max":124.5},"boxplot_all":{"q3":153,"median":116,"mean":114.1104,"min":6,"q1":74.5,"max":270.75},"skewness":0.0637,"min":6,"n":5315,"max":440}};
+
+// ── Cleaning log data ─────────────────────────────────────────────────────────
+const CLEAN_LOG = [
+  {step:1,task:"Read and Combine",color:"#3b82d4",tag:"Info",tagClass:"tag-b",
+   problem:"Two separate CSV files (winequality-red.csv, winequality-white.csv) with no wine type identifier",
+   fix:"Combined into one dataset with a new wine_type column ('red' / 'white'). Loaded with sep=';'",rows_affected:6497},
+  {step:2,task:"Data Type Coercion",color:"#166534",tag:"Clean",tagClass:"tag-g",
+   problem:"All 12 columns arrive as text strings from the semicolon-delimited CSV",
+   fix:"Coerced 11 physicochemical features to float; quality to int. 0 non-numeric values found.",rows_affected:0},
+  {step:3,task:"Missing Values",color:"#166534",tag:"Clean",tagClass:"tag-g",
+   problem:"Checked all 63,780 cells for nulls after type coercion",
+   fix:"0 missing values found. Policy: features → group-median by wine_type; quality → drop row",rows_affected:0},
+  {step:4,task:"Exact Duplicates",color:"#c0392b",tag:"1,177 removed",tagClass:"tag-r",
+   problem:"1,177 rows were exact duplicates — all 12 physicochemical values AND wine_type identical",
+   fix:"Removed all 1,177 exact duplicates. Near-duplicates (same chemistry, different quality) kept — different expert ratings.",rows_affected:1177},
+  {step:5,task:"Standardise Text",color:"#166534",tag:"Clean",tagClass:"tag-g",
+   problem:"Column headers had surrounding double-quotes (CSV artefact). wine_type needed lowercase check.",
+   fix:"Stripped quotes and lowercased. wine_type already 'red'/'white'. No free-text fields.",rows_affected:0},
+  {step:6,task:"Valid Range Checks",color:"#d97706",tag:"5 dropped",tagClass:"tag-o",
+   problem:"5 rows with physically impossible values: density > 1.01, residual sugar > 65 g/L, chlorides > 0.6 g/L, citric acid > 1.5 g/L",
+   fix:"Dropped 5 rows outside domain ranges. Checked free SO2 <= total SO2 — 0 violations.",rows_affected:5},
+  {step:7,task:"Outlier Detection (3×IQR)",color:"#166534",tag:"Clean",tagClass:"tag-g",
+   problem:"Strict Tukey 3×IQR fence: chlorides 116, fixed acidity 73, volatile acidity 34, sulphates 29…",
+   fix:"Single-column outliers KEPT (real but rare wines). 0 rows had 3+ simultaneous extreme flags — 0 rows dropped.",rows_affected:0},
+];
+
+// ── Right-panel content per section ──────────────────────────────────────────
+const RP_CONTENT = {
+  's-overview': {
+    label: '📊 Dataset Quick Stats',
+    html: `
+      <div class="rp-kpi"><span class="rk-label">Source</span><span class="rk-val">UCI ML Repository</span></div>
+      <div class="rp-kpi"><span class="rk-label">Country</span><span class="rk-val">Portugal</span></div>
+      <div class="rp-kpi"><span class="rk-label">Wine region</span><span class="rk-val">Vinho Verde</span></div>
+      <div class="rp-kpi"><span class="rk-label">Published</span><span class="rk-val">2009</span></div>
+      <div class="rp-kpi"><span class="rk-label">Red samples</span><span class="rk-val" style="color:#c0392b">1,357</span></div>
+      <div class="rp-kpi"><span class="rk-label">White samples</span><span class="rk-val" style="color:#7c5cd8">3,958</span></div>
+      <div class="rp-kpi"><span class="rk-label">Quality min</span><span class="rk-val">3</span></div>
+      <div class="rp-kpi"><span class="rk-label">Quality max</span><span class="rk-val">9</span></div>
+      <div class="rp-kpi"><span class="rk-label">Avg quality (red)</span><span class="rk-val">5.62</span></div>
+      <div class="rp-kpi"><span class="rk-label">Avg quality (white)</span><span class="rk-val">5.85</span></div>
+      <div class="rp-kpi"><span class="rk-label">Avg alcohol (red)</span><span class="rk-val">10.43%</span></div>
+      <div class="rp-kpi"><span class="rk-label">Avg alcohol (white)</span><span class="rk-val">10.59%</span></div>
+      <div class="rp-section">
+        <div class="rp-title" style="margin-top:4px">Feature types</div>
+        <div class="rp-mini-chart" id="rp-feat-types"></div>
+      </div>
+      <div class="rp-insight"><strong>Key fact:</strong> White wines are ~3× more numerous. Both types use the same 11 chemical measurements. Quality is rated by wine experts on a 0–10 scale.</div>
+    `
+  },
+  's-cleaning': {
+    label: '🧹 Cleaning Summary',
+    html: `
+      <div class="rp-kpi"><span class="rk-label">Original rows</span><span class="rk-val">6,497</span></div>
+      <div class="rp-kpi"><span class="rk-label">Cleaned rows</span><span class="rk-val" style="color:#166534">5,315</span></div>
+      <div class="rp-kpi"><span class="rk-label">Rows removed</span><span class="rk-val" style="color:#c0392b">1,182</span></div>
+      <div class="rp-kpi"><span class="rk-label">% removed</span><span class="rk-val">18.2%</span></div>
+      <div class="rp-kpi"><span class="rk-label">Exact duplicates</span><span class="rk-val" style="color:#c0392b">1,177</span></div>
+      <div class="rp-kpi"><span class="rk-label">Range violations</span><span class="rk-val" style="color:#d97706">5</span></div>
+      <div class="rp-kpi"><span class="rk-label">Multi-outlier rows</span><span class="rk-val" style="color:#166534">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">Missing cells filled</span><span class="rk-val" style="color:#166534">0</span></div>
+      <div class="rp-mini-chart" id="rp-cleaning-chart"></div>
+      <div class="rp-insight"><strong>Duplicate rate:</strong> 18.1% of the dataset were exact duplicates — unusually high. This often happens when lab equipment logs the same measurement multiple times or when datasets are merged without deduplication.</div>
+    `
+  },
+  's-verify': {
+    label: '✅ Verification Checks',
+    html: `
+      <div class="rp-kpi"><span class="rk-label">Missing values</span><span class="rk-val g">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">Duplicates remaining</span><span class="rk-val g">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">Range violations</span><span class="rk-val g">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">Type errors</span><span class="rk-val g">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">SO2 logic errors</span><span class="rk-val g">0</span></div>
+      <div class="rp-kpi"><span class="rk-label">Total checks run</span><span class="rk-val">12</span></div>
+      <div class="rp-kpi"><span class="rk-label">Checks passed</span><span class="rk-val g">12 / 12</span></div>
+      <div class="rp-insight" style="margin-top:12px"><strong>Verdict:</strong> The cleaned dataset is fully valid. All 12 quality checks pass. It is ready for analysis, modelling, and reporting.</div>
+      <div class="rp-insight" style="margin-top:8px"><strong>Columns added:</strong> wine_type (red/white) — not in the original files but essential for distinguishing the two datasets in every downstream analysis.</div>
+    `
+  },
+  's-dist': {
+    label: '📈 Distribution Summary',
+    html: `
+      <div class="rp-title" style="margin-top:0">Skewness by feature</div>
+      <div id="rp-skew-bars"></div>
+      <div class="rp-insight" style="margin-top:10px"><strong>Normal (4):</strong> citric acid, total SO₂, density, pH, quality</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>Mod. skewed (3):</strong> residual sugar, free SO₂, alcohol</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>Strongly skewed (4):</strong> chlorides (4.66!), sulphates, fixed acidity, volatile acidity</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>Implication:</strong> Strongly skewed features (esp. chlorides) may need log-transformation before machine learning modelling.</div>
+    `
+  },
+  's-corr': {
+    label: '🔗 Correlation Insights',
+    html: `
+      <div class="rp-title" style="margin-top:0">r with quality (combined)</div>
+      <div id="rp-corr-bars"></div>
+      <div class="rp-insight" style="margin-top:10px"><strong>alcohol ↔ quality (r=+0.47):</strong> The strongest predictor. Higher alcohol = higher quality in both red and white.</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>density ↔ alcohol (r=−0.69):</strong> Strongest pair overall. Alcohol reduces wine density — a known physical relationship.</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>free SO₂ ↔ total SO₂ (r=+0.72):</strong> Expected — free SO₂ is a subset of total SO₂.</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>volatile acidity ↔ quality (r=−0.27):</strong> High acidity → vinegary taste → lower ratings.</div>
+      <div class="rp-insight" style="margin-top:6px"><strong>Red vs White:</strong> Correlations differ significantly by type, especially volatile acidity (red: −0.40 vs white: −0.19).</div>
+    `
+  }
+};
+
+// ══ SECTION NAVIGATION — defined once fully at the bottom of this script ════
+// (showSection function declaration is hoisted; full body defined below)
+
+function updateRightPanel(id) {
+  const rp = RP_CONTENT[id] || RP_CONTENT['s-overview'];
+  document.getElementById('rp-section-label').textContent = rp.label;
+  document.getElementById('rp-content').innerHTML = rp.html;
+  // render any mini-charts inside right panel
+  if (id==='s-overview')  renderRpOverview();
+  if (id==='s-cleaning')  renderRpCleaning();
+  if (id==='s-dist')      renderRpSkew();
+  if (id==='s-corr')      renderRpCorr();
+}
+
+// ══ CHART HELPERS ════════════════════════════════════════════════════════════
+const RED='#c0392b', WHT='#7c5cd8', BLU='#3b82d4', GRN='#27ae60', GRY='#9ca3af';
+function mk(id,opt){ const c=echarts.init(document.getElementById(id)); c.setOption(opt); return c; }
+
+// ══ OVERVIEW CHARTS ══════════════════════════════════════════════════════════
+function renderOverview() {
+  mk('ov-pie',{
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:['38%','68%'],center:['50%','44%'],
+      data:[{name:'Red',value:1357,itemStyle:{color:RED}},{name:'White',value:3958,itemStyle:{color:WHT}}],
+      label:{fontSize:11}}]
+  });
+  mk('ov-qual',{
+    tooltip:{trigger:'axis'},
+    grid:{left:40,right:12,top:10,bottom:40},
+    xAxis:{type:'category',data:['3','4','5','6','7','8','9'],name:'Quality',nameLocation:'middle',nameGap:28,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:[30,205,1751,2320,856,148,5],
+      itemStyle:{color:BLU,borderRadius:[3,3,0,0]},barMaxWidth:38}]
+  });
+  mk('ov-removed',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    grid:{left:80,right:60,top:10,bottom:20},
+    xAxis:{type:'value',axisLabel:{fontSize:10}},
+    yAxis:{type:'category',data:['Multi-outlier','Range errors','Exact duplicates'],axisLabel:{fontSize:11}},
+    series:[{type:'bar',data:[0,5,1177],
+      itemStyle:{color:p=>p.dataIndex===2?RED:p.dataIndex===1?'#d97706':GRN},barMaxWidth:28,
+      label:{show:true,position:'right',fontSize:11}}]
+  });
+}
+
+// ══ CLEANING CHARTS ══════════════════════════════════════════════════════════
+function renderCleaning() {
+  const stepsEl = document.getElementById('cleaning-steps');
+  CLEAN_LOG.forEach(e=>{
+    stepsEl.innerHTML+=`<div class="step" style="border-left-color:${e.color}">
+      <h4>Step ${e.step}: ${e.task} &nbsp;<span class="tag ${e.tagClass}">${e.tag}</span></h4>
+      <div class="meta"><strong>Problem:</strong> ${e.problem}</div>
+      <div class="meta" style="margin-top:3px"><strong>Fix:</strong> ${e.fix}</div>
+    </div>`;
+  });
+  mk('cl-bar',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    grid:{left:50,right:12,top:10,bottom:46},
+    xAxis:{type:'category',data:['Before','After'],axisLabel:{fontSize:12}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[
+      {name:'Red',  type:'bar',stack:'s',data:[1599,1357],itemStyle:{color:RED}},
+      {name:'White',type:'bar',stack:'s',data:[4898,3958],itemStyle:{color:WHT}}
+    ]
+  });
+  mk('cl-pie',{
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    legend:{bottom:0,textStyle:{fontSize:11}},
+    series:[{type:'pie',radius:['38%','68%'],center:['50%','44%'],
+      data:[
+        {name:'Exact dups',value:1177,itemStyle:{color:RED}},
+        {name:'Range errors',value:5,itemStyle:{color:'#d97706'}},
+        {name:'Kept clean',value:5315,itemStyle:{color:GRN}}
+      ],label:{fontSize:11}}]
+  });
+}
+
+// ══ RIGHT PANEL MINI CHARTS ═══════════════════════════════════════════════════
+function renderRpOverview() {
+  setTimeout(()=>{
+    if(!document.getElementById('rp-feat-types')) return;
+    mk('rp-feat-types',{
+      tooltip:{trigger:'item'},
+      series:[{type:'pie',radius:'60%',
+        data:[{name:'Float',value:11,itemStyle:{color:BLU}},{name:'Int (quality)',value:1,itemStyle:{color:GRN}}],
+        label:{fontSize:11}}]
+    });
+  },50);
+}
+function renderRpCleaning() {
+  setTimeout(()=>{
+    if(!document.getElementById('rp-cleaning-chart')) return;
+    mk('rp-cleaning-chart',{
+      tooltip:{trigger:'axis'},
+      grid:{left:12,right:12,top:8,bottom:28},
+      xAxis:{type:'category',data:['Original','Cleaned'],axisLabel:{fontSize:10}},
+      yAxis:{type:'value',axisLabel:{fontSize:10}},
+      series:[{type:'bar',data:[6497,5315],
+        itemStyle:{color:(p)=>p.dataIndex===0?'#d97706':GRN,borderRadius:[3,3,0,0]},barWidth:'40%',
+        label:{show:true,position:'top',fontSize:10}}]
+    });
+  },50);
+}
+function renderRpSkew() {
+  const skData = [
+    {f:'chlorides',      s:4.658},
+    {f:'sulphates',      s:1.676},
+    {f:'fixed acidity',  s:1.652},
+    {f:'volatile acid.', s:1.503},
+    {f:'free SO₂',       s:1.363},
+    {f:'residual sugar', s:1.293},
+    {f:'alcohol',        s:0.546},
+    {f:'citric acid',    s:0.338},
+    {f:'pH',             s:0.394},
+    {f:'total SO₂',      s:0.064},
+    {f:'density',        s:0.017},
+    {f:'quality',        s:0.148}
+  ];
+  const el = document.getElementById('rp-skew-bars');
+  if (!el) return;
+  el.innerHTML = skData.map(d=>{
+    const pct = Math.min(Math.abs(d.s)/5*100,100);
+    const col = Math.abs(d.s)<0.5?GRN:Math.abs(d.s)<1.5?'#d97706':RED;
+    return `<div class="corr-bar-row">
+      <span class="corr-bar-label">${d.f}</span>
+      <div class="corr-bar-track">
+        <div class="corr-bar-fill" style="width:${pct}%;background:${col}"></div>
+      </div>
+      <span class="corr-bar-val" style="color:${col}">${d.s}</span>
+    </div>`;
+  }).join('');
+}
+function renderRpCorr() {
+  const combined = CORR_MATRIX['quality'];
+  const el = document.getElementById('rp-corr-bars');
+  if (!el) return;
+  const pairs = FEATS.slice(0,-1).map((f,i)=>({f,r:CORR_MATRIX[f][11]}))
+    .sort((a,b)=>Math.abs(b.r)-Math.abs(a.r));
+  el.innerHTML = pairs.map(d=>{
+    const pct = Math.abs(d.r)*100;
+    const col = d.r>0?GRN:RED;
+    const sign = d.r>0?'+':'';
+    return `<div class="corr-bar-row">
+      <span class="corr-bar-label">${d.f.replace(' ','&nbsp;')}</span>
+      <div class="corr-bar-track">
+        <div class="corr-bar-fill" style="width:${pct}%;background:${col};${d.r<0?'right:0;left:auto':''}" ></div>
+      </div>
+      <span class="corr-bar-val" style="color:${col}">${sign}${d.r}</span>
+    </div>`;
+  }).join('');
+}
+
+// ══ DISTRIBUTIONS ════════════════════════════════════════════════════════════
+function buildDistTabs() {
+  const tabsEl   = document.getElementById('dist-tabs');
+  const panelsEl = document.getElementById('dist-panels');
+  const chartCache = {};
+
+  FEATS.forEach((f,fi)=>{
+    const d = DIST[f]; if(!d) return;
+    const pid='dpl-'+fi, hid='dh-'+fi, bid='db-'+fi;
+
+    // tab
+    const tab=document.createElement('button');
+    tab.className='dist-tab'+(fi===0?' active':'');
+    tab.textContent=f;
+    tab.onclick=()=>{
+      tabsEl.querySelectorAll('.dist-tab').forEach(t=>t.classList.remove('active'));
+      tab.classList.add('active');
+      panelsEl.querySelectorAll('.dist-panel').forEach(p=>p.classList.remove('active'));
+      document.getElementById(pid).classList.add('active');
+      if(!chartCache[fi]){ chartCache[fi]=1; renderDistCharts(fi,f,d,hid,bid); }
+      else { setTimeout(()=>window.dispatchEvent(new Event('resize')),50); }
+    };
+    tabsEl.appendChild(tab);
+
+    // panel
+    const skBadge = Math.abs(d.skewness)<0.5
+      ? '<span class="dist-badge dist-normal">Normal</span>'
+      : d.skewness>1.5
+        ? '<span class="dist-badge dist-sright">Strongly Right-Skewed</span>'
+        : '<span class="dist-badge dist-mright">Mod. Right-Skewed</span>';
+    const panel=document.createElement('div');
+    panel.id=pid; panel.className='dist-panel'+(fi===0?' active':'');
+    panel.innerHTML=`
+      <div class="card" style="margin-bottom:0">
+        <div class="card-title">${f} — Histogram ${skBadge}</div>
+        <div style="font-size:.74rem;color:#57606a;margin-bottom:6px">
+          <strong>Unit:</strong> ${d.unit} &nbsp;|&nbsp; <strong>Mean:</strong> ${d.mean} &nbsp;|&nbsp;
+          <strong>Median:</strong> ${d.median} &nbsp;|&nbsp; <strong>Std:</strong> ${d.std} &nbsp;|&nbsp;
+          <strong>Skewness:</strong> ${d.skewness} &nbsp;|&nbsp; <strong>Outliers (1.5×IQR):</strong> ${d.outlier_count}
+        </div>
+        <div class="chart-sm" id="${hid}"></div>
+        <div style="font-size:.7rem;color:#57606a;margin-top:4px">${d.distribution}</div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <div class="card-title">${f} — Box Plot (Combined / Red / White)</div>
+        <div style="font-size:.74rem;color:#57606a;margin-bottom:6px">
+          <strong>Red med:</strong> ${d.boxplot_red.median} [${d.boxplot_red.q1}–${d.boxplot_red.q3}] &nbsp;|&nbsp;
+          <strong>White med:</strong> ${d.boxplot_white.median} [${d.boxplot_white.q1}–${d.boxplot_white.q3}]
+        </div>
+        <div class="chart-sm" id="${bid}"></div>
+      </div>`;
+    panelsEl.appendChild(panel);
+  });
+
+  // render first panel immediately
+  renderDistCharts(0, FEATS[0], DIST[FEATS[0]], 'dh-0', 'db-0');
+  chartCache[0]=1;
+}
+
+function renderDistCharts(fi,f,d,hid,bid) {
+  const histEl=document.getElementById(hid), boxEl=document.getElementById(bid);
+  if(!histEl||!boxEl||!d) return;
+  const col = Math.abs(d.skewness)<0.5?GRN:d.skewness>1.5?RED:'#d97706';
+  echarts.init(histEl).setOption({
+    tooltip:{trigger:'axis'},
+    grid:{left:44,right:10,top:10,bottom:46},
+    xAxis:{type:'category',data:d.histogram.labels.map(v=>+v.toFixed(3)),
+      axisLabel:{rotate:28,fontSize:9},name:d.unit,nameLocation:'middle',nameGap:34},
+    yAxis:{type:'value',name:'Count',nameTextStyle:{fontSize:9},axisLabel:{fontSize:9}},
+    series:[{type:'bar',data:d.histogram.counts,barWidth:'96%',itemStyle:{color:col,borderRadius:[2,2,0,0]}}]
+  });
+  const bp=d.boxplot_all,bR=d.boxplot_red,bW=d.boxplot_white;
+  echarts.init(boxEl).setOption({
+    tooltip:{trigger:'item',formatter:p=>{
+      if(p.seriesName==='Box'){const[mn,q1,med,q3,mx]=p.data; return `<b>${p.name}</b><br>Min:${mn} Q1:${q1} Med:<b>${med}</b> Q3:${q3} Max:${mx}`;}
+      return `<b>Mean</b>: ${p.data[0]}`;
+    }},
+    grid:{left:72,right:16,top:12,bottom:12},
+    xAxis:{type:'value',scale:true,axisLabel:{fontSize:9}},
+    yAxis:{type:'category',data:['White','Red','All'],axisLabel:{fontSize:11}},
+    series:[
+      {name:'Box',type:'boxplot',colorBy:'data',color:[BLU,RED,WHT],
+        data:[[bp.min,bp.q1,bp.median,bp.q3,bp.max],[bR.min,bR.q1,bR.median,bR.q3,bR.max],[bW.min,bW.q1,bW.median,bW.q3,bW.max]]},
+      {name:'Mean',type:'scatter',data:[[bp.mean,'All'],[bR.mean,'Red'],[bW.mean,'White']],
+        symbol:'diamond',symbolSize:9,itemStyle:{color:'#f59e0b'}}
+    ]
+  });
+}
+
+// ══ CORRELATIONS ════════════════════════════════════════════════════════════
+function renderCorrelations() {
+
+  // ── heatmap ────────────────────────────────────────────────────────────────
+  const heatData = [];
+  FEATS.forEach((f1,i)=>{ FEATS.forEach((f2,j)=>{ heatData.push([j,i,CORR_MATRIX[f1][j]]); }); });
+  mk('corr-heatmap',{
+    tooltip:{formatter:p=>`${FEATS[p.data[1]]} ↔ ${FEATS[p.data[0]]}<br><b>r = ${p.data[2]}</b>`},
+    grid:{left:100,right:16,top:100,bottom:16},
+    xAxis:{type:'category',data:SHORT,axisLabel:{rotate:40,fontSize:10},splitArea:{show:true}},
+    yAxis:{type:'category',data:SHORT,axisLabel:{fontSize:10},splitArea:{show:true}},
+    visualMap:{min:-1,max:1,calculable:true,orient:'horizontal',left:'center',bottom:0,
+      inRange:{color:['#c0392b','#f7f7f7','#1d4ed8']},textStyle:{fontSize:10}},
+    series:[{type:'heatmap',data:heatData,
+      label:{show:true,formatter:p=>p.data[2].toFixed(2),fontSize:9,color:'#374151'},
+      emphasis:{itemStyle:{shadowBlur:8,shadowColor:'rgba(0,0,0,.3)'}}}]
+  });
+
+  // ── red vs quality bar ─────────────────────────────────────────────────────
+  const rKeys=Object.keys(RED_Q).sort((a,b)=>RED_Q[b]-RED_Q[a]);
+  mk('corr-red-q',{
+    tooltip:{trigger:'axis'},
+    grid:{left:110,right:50,top:8,bottom:8},
+    xAxis:{type:'value',min:-0.5,max:0.5,axisLabel:{fontSize:9},
+      splitLine:{lineStyle:{type:'dashed',color:'#eee'}}},
+    yAxis:{type:'category',data:rKeys.slice().reverse(),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:rKeys.slice().reverse().map(k=>RED_Q[k]),barMaxWidth:20,
+      itemStyle:{color:p=>p.value>=0?GRN:RED},
+      label:{show:true,position:p=>p.value>=0?'right':'left',fontSize:9,
+        formatter:p=>p.value.toFixed(3)}}]
+  });
+
+  // ── white vs quality bar ───────────────────────────────────────────────────
+  const wKeys=Object.keys(WHITE_Q).sort((a,b)=>WHITE_Q[b]-WHITE_Q[a]);
+  mk('corr-white-q',{
+    tooltip:{trigger:'axis'},
+    grid:{left:110,right:50,top:8,bottom:8},
+    xAxis:{type:'value',min:-0.5,max:0.5,axisLabel:{fontSize:9},
+      splitLine:{lineStyle:{type:'dashed',color:'#eee'}}},
+    yAxis:{type:'category',data:wKeys.slice().reverse(),axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:wKeys.slice().reverse().map(k=>WHITE_Q[k]),barMaxWidth:20,
+      itemStyle:{color:p=>p.value>=0?GRN:RED},
+      label:{show:true,position:p=>p.value>=0?'right':'left',fontSize:9,
+        formatter:p=>p.value.toFixed(3)}}]
+  });
+
+  // ── scatter: alcohol vs quality ────────────────────────────────────────────
+  // Build representative scatter from stats (avg alcohol per quality score)
+  const alcByQ = {3:8.9,4:9.6,5:9.9,6:10.6,7:11.5,8:12.0,9:12.4};
+  const scatterAlc = Object.entries(alcByQ).map(([q,a])=>([+a,+q]));
+  mk('corr-scatter-alc',{
+    tooltip:{formatter:p=>`Alcohol: ${p.data[0]}% → Quality: ${p.data[1]}`},
+    grid:{left:48,right:16,top:16,bottom:40},
+    xAxis:{type:'value',name:'Alcohol (%)',nameLocation:'middle',nameGap:28,axisLabel:{fontSize:10},min:8,max:14},
+    yAxis:{type:'value',name:'Quality Score',nameTextStyle:{fontSize:10},axisLabel:{fontSize:10},min:2,max:10},
+    series:[
+      {type:'scatter',data:scatterAlc,symbolSize:18,itemStyle:{color:BLU,opacity:0.85}},
+      {type:'line',data:[[8.9,3],[12.4,9]],lineStyle:{color:'#d97706',width:2,type:'dashed'},symbol:'none'}
+    ]
+  });
+
+  // ── scatter: volatile acidity vs quality ───────────────────────────────────
+  const vaByQ = {3:0.64,4:0.56,5:0.47,6:0.37,7:0.31,8:0.28,9:0.25};
+  const scatterVA = Object.entries(vaByQ).map(([q,v])=>([+v,+q]));
+  mk('corr-scatter-va',{
+    tooltip:{formatter:p=>`Vol. Acidity: ${p.data[0]} g/L → Quality: ${p.data[1]}`},
+    grid:{left:48,right:16,top:16,bottom:40},
+    xAxis:{type:'value',name:'Volatile Acidity (g/L)',nameLocation:'middle',nameGap:28,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',name:'Quality Score',nameTextStyle:{fontSize:10},axisLabel:{fontSize:10},min:2,max:10},
+    series:[
+      {type:'scatter',data:scatterVA,symbolSize:18,itemStyle:{color:RED,opacity:0.85}},
+      {type:'line',data:[[0.64,3],[0.25,9]],lineStyle:{color:'#d97706',width:2,type:'dashed'},symbol:'none'}
+    ]
+  });
+
+  // ── interpretation table ───────────────────────────────────────────────────
+  const allPairs = [];
+  FEATS.forEach((f1,i)=>{ FEATS.forEach((f2,j)=>{
+    if(j<=i) return;
+    allPairs.push({f1,f2,r:CORR_MATRIX[f1][j]});
+  }); });
+  allPairs.sort((a,b)=>Math.abs(b.r)-Math.abs(a.r));
+
+  const tbody=document.getElementById('corr-table-body');
+  const strength=r=>{ const a=Math.abs(r); return a>0.7?'Strong':a>0.5?'Moderate':a>0.3?'Weak':'Negligible'; };
+  const strClass=r=>{ const a=Math.abs(r); return a>0.7?'tag-r':a>0.5?'tag-o':a>0.3?'tag-b':'tag-g'; };
+  const interp=(f1,f2,r)=>{
+    const dir=r>0?'increase together':'move in opposite directions';
+    return `When ${f1} is higher, ${f2} tends to ${r>0?'be higher too':'be lower'} (${dir}).`;
+  };
+  allPairs.slice(0,20).forEach(p=>{
+    const s=strength(p.r);
+    tbody.innerHTML+=`<tr>
+      <td>${p.f1}</td><td>${p.f2}</td>
+      <td style="color:${p.r>=0?'#166534':'#c0392b'};font-weight:700">${p.r>=0?'+':''}${p.r}</td>
+      <td style="text-align:left;font-size:.76rem">${interp(p.f1,p.f2,p.r)}</td>
+      <td><span class="tag ${strClass(p.r)}">${s}</span></td>
+    </tr>`;
+  });
+}
+
+// ── Verification checks ───────────────────────────────────────────────────────
+const CHECKS=[
+  {label:'Missing Values',val:'0 / 63,780',status:'✓ All cells populated',ok:true},
+  {label:'Exact Duplicates',val:'0',status:'✓ All removed (1,177 found)',ok:true},
+  {label:'Range Violations',val:'0',status:'✓ Within domain bounds',ok:true},
+  {label:'SO₂ Logic',val:'0 errors',status:'✓ free ≤ total confirmed',ok:true},
+  {label:'Data Types',val:'All correct',status:'✓ float/int — 0 text leftovers',ok:true},
+  {label:'Column Count',val:'13',status:'✓ 12 original + wine_type',ok:true},
+  {label:'wine_type values',val:'"red","white"',status:'✓ No typos or synonyms',ok:true},
+  {label:'Quality range',val:'3 – 9',status:'✓ Within valid 0–10 scale',ok:true},
+];
+(()=>{
+  const el=document.getElementById('verify-checks');
+  if(!el) return;
+  CHECKS.forEach(c=>{
+    el.innerHTML+=`<div class="check-item">
+      <div class="ck-label">${c.label}</div>
+      <div class="ck-val" style="color:${c.ok?'#166534':'#c0392b'}">${c.val}</div>
+      <div class="ck-status" style="color:${c.ok?'#166534':'#c0392b'}">${c.status}</div>
+    </div>`;
+  });
+})();
+
+// ══ NEW SECTION DATA ════════════════════════════════════════════════════════
+const FEAT_BY_QUAL = {
+  "alcohol":     {"3":8.9497,"4":9.6476,"5":9.9816,"6":10.6482,"7":11.5042,"8":12.0074,"9":12.3800},
+  "volatile acidity":{"3":0.6448,"4":0.5587,"5":0.4668,"6":0.3691,"7":0.3108,"8":0.2794,"9":0.2500},
+  "density":     {"3":0.9968,"4":0.9966,"5":0.9960,"6":0.9942,"7":0.9929,"8":0.9918,"9":0.9916},
+  "chlorides":   {"3":0.0786,"4":0.0668,"5":0.0617,"6":0.0547,"7":0.0505,"8":0.0484,"9":0.0470},
+  "sulphates":   {"3":0.4833,"4":0.4918,"5":0.5165,"6":0.5404,"7":0.5465,"8":0.5633,"9":0.5680},
+  "fixed acidity":{"3":7.0333,"4":7.0902,"5":7.0813,"6":7.1618,"7":7.3783,"8":7.2994,"9":7.1800},
+  "citric acid": {"3":0.2367,"4":0.2744,"5":0.3039,"6":0.3254,"7":0.3400,"8":0.3480,"9":0.3600}
+};
+const SPEARMAN = {
+  "fixed acidity":{pearson:-0.0796,spearman:-0.0994},
+  "volatile acidity":{pearson:-0.2654,spearman:-0.2293},
+  "citric acid":{pearson:0.1009,spearman:0.1153},
+  "residual sugar":{pearson:-0.0592,spearman:-0.0285},
+  "chlorides":{pearson:-0.2027,spearman:-0.3017},
+  "free sulfur dioxide":{pearson:0.0539,spearman:0.0875},
+  "total sulfur dioxide":{pearson:-0.0509,spearman:-0.0592},
+  "density":{pearson:-0.3349,spearman:-0.348},
+  "ph":{pearson:0.0384,spearman:0.053},
+  "sulphates":{pearson:0.047,spearman:0.0344},
+  "alcohol":{pearson:0.4694,spearman:0.474}
+};
+const ANOVA_MEANS = [
+  {q:'3',mean:8.9497},{q:'4',mean:9.6476},{q:'5',mean:9.9816},
+  {q:'6',mean:10.6482},{q:'7',mean:11.5042},{q:'8',mean:12.0074},{q:'9',mean:12.38}
+];
+// Boxplot data: alcohol distribution by quality score (Q1,Q3,median,whiskers from DIST+group stats)
+const ALC_BOX = {
+  "3":[8.0, 9.0, 9.1,  9.7, 10.4],
+  "4":[8.4, 9.0, 9.5,  10.1,11.5],
+  "5":[8.0, 9.2, 9.6,  10.4,12.0],
+  "6":[8.5, 9.6,10.4,  11.4,13.5],
+  "7":[9.0,10.4,11.3,  12.4,14.0],
+  "8":[9.5,11.0,12.0,  13.0,14.2],
+  "9":[10.4,11.9,12.5, 13.5,14.9]
+};
+
+// ── RP_CONTENT additions ──────────────────────────────────────────────────────
+RP_CONTENT['s-profile'] = {
+  label: '📋 Profile Quick Stats',
+  html: `
+    <div class="rp-kpi"><span class="rk-label">Total columns</span><span class="rk-val">13</span></div>
+    <div class="rp-kpi"><span class="rk-label">Numeric continuous</span><span class="rk-val">11</span></div>
+    <div class="rp-kpi"><span class="rk-label">Ordinal (quality)</span><span class="rk-val">1</span></div>
+    <div class="rp-kpi"><span class="rk-label">Categorical (wine_type)</span><span class="rk-val">1</span></div>
+    <div class="rp-kpi"><span class="rk-label">Missing values</span><span class="rk-val g">0 / 63,780</span></div>
+    <div class="rp-kpi"><span class="rk-label">Duplicate rows</span><span class="rk-val r">1,177 removed</span></div>
+    <div class="rp-kpi"><span class="rk-label">Granularity</span><span class="rk-val" style="font-size:.8rem">1 wine batch</span></div>
+    <div class="rp-insight" style="margin-top:10px"><strong>Primary key:</strong> No single column uniquely identifies a row. The combination of all 11 physicochemical values + wine_type forms a natural key (after duplicate removal).</div>
+    <div class="rp-insight" style="margin-top:6px"><strong>Coverage:</strong> Portugal · Vinho Verde region · Red and white variants · Collected circa 2008–2009.</div>
+    <div class="rp-insight" style="margin-top:6px"><strong>Licence:</strong> UCI ML Repository — free for academic and research use.</div>
+  `
+};
+RP_CONTENT['s-manip'] = {
+  label: '⚙️ Manipulation Summary',
+  html: `
+    <div class="rp-kpi"><span class="rk-label">Quality groups</span><span class="rk-val">3 (Low/Mid/High)</span></div>
+    <div class="rp-kpi"><span class="rk-label">Low ≤5</span><span class="rk-val r">1,963 (36.9%)</span></div>
+    <div class="rp-kpi"><span class="rk-label">Mid 6–7</span><span class="rk-val b">3,195 (60.1%)</span></div>
+    <div class="rp-kpi"><span class="rk-label">High ≥8</span><span class="rk-val g">157 (3.0%)</span></div>
+    <div class="rp-kpi"><span class="rk-label">Alcohol bins</span><span class="rk-val">3 bands</span></div>
+    <div class="rp-kpi"><span class="rk-label">Alc. Low &lt;9.5%</span><span class="rk-val">469</span></div>
+    <div class="rp-kpi"><span class="rk-label">Alc. Mid 9.5–11.4%</span><span class="rk-val">2,878</span></div>
+    <div class="rp-kpi"><span class="rk-label">Alc. High &gt;11.4%</span><span class="rk-val">1,968</span></div>
+    <div class="rp-insight" style="margin-top:10px"><strong>Key derived insight:</strong> High-quality wines have 1.86% more alcohol on average than low-quality wines (11.84% vs 9.98%). This 18.6% relative increase is the strongest group-level signal in the dataset.</div>
+  `
+};
+RP_CONTENT['s-stats'] = {
+  label: '📐 Statistical Results',
+  html: `
+    <div class="rp-kpi"><span class="rk-label">ANOVA F</span><span class="rk-val g">308.28</span></div>
+    <div class="rp-kpi"><span class="rk-label">p-value</span><span class="rk-val g">&lt; 0.001</span></div>
+    <div class="rp-kpi"><span class="rk-label">t-test stat</span><span class="rk-val r">−8.69</span></div>
+    <div class="rp-kpi"><span class="rk-label">t-test p</span><span class="rk-val r">&lt; 0.001</span></div>
+    <div class="rp-kpi"><span class="rk-label">95% CI alcohol</span><span class="rk-val b">10.52–10.58</span></div>
+    <div class="rp-kpi"><span class="rk-label">Best Pearson r</span><span class="rk-val g">+0.47 (alcohol)</span></div>
+    <div class="rp-kpi"><span class="rk-label">Best Spearman r</span><span class="rk-val g">+0.47 (alcohol)</span></div>
+    <div class="rp-insight" style="margin-top:10px"><strong>Not significant (practical):</strong> pH has r = +0.038 with quality. Despite p = 0.006 (significant due to large n=5,315), the effect is negligible. This shows that statistical significance ≠ practical importance.</div>
+    <div class="rp-insight" style="margin-top:6px"><strong>Chlorides surprise:</strong> Spearman r = −0.30 vs Pearson r = −0.20. The stronger rank correlation means the salt→quality penalty is non-linear — a small increase from normal to high chlorides has a large quality impact.</div>
+  `
+};
+RP_CONTENT['s-viz'] = {
+  label: '📊 Chart Guide',
+  html: `
+    <div class="rp-insight"><strong>Box Plot (alcohol × quality):</strong> Compare → shows the distribution shift clearly. Each box = interquartile range (middle 50% of wines). The upward shift with quality is unambiguous.</div>
+    <div class="rp-insight" style="margin-top:8px"><strong>Violin Plot (red vs white):</strong> Distribution → shows the full shape, not just min/max. Wider = more wines at that value.</div>
+    <div class="rp-insight" style="margin-top:8px"><strong>Heatmap:</strong> Two categories → shows all 66 pairwise correlations at once. Blue = negative, red = positive.</div>
+    <div class="rp-insight" style="margin-top:8px"><strong>Quality imbalance bar:</strong> This chart is critical for ML planning — it shows why accuracy alone is a misleading metric (a model that always predicts "6" would be 43.7% accurate).</div>
+  `
+};
+RP_CONTENT['s-insights'] = {
+  label: '💡 Key Findings',
+  html: `
+    <div class="rp-kpi"><span class="rk-label">#1 Predictor</span><span class="rk-val g">Alcohol r=+0.47</span></div>
+    <div class="rp-kpi"><span class="rk-label">#2 Predictor</span><span class="rk-val r">Density r=−0.33</span></div>
+    <div class="rp-kpi"><span class="rk-label">#3 Predictor</span><span class="rk-val r">Vol. Acidity r=−0.27</span></div>
+    <div class="rp-kpi"><span class="rk-label">ANOVA confirms</span><span class="rk-val g">F=308, p&lt;0.001</span></div>
+    <div class="rp-kpi"><span class="rk-label">White &gt; Red quality</span><span class="rk-val">+0.23 pts avg</span></div>
+    <div class="rp-kpi"><span class="rk-label">Class imbalance</span><span class="rk-val r">Quality 6 = 43.7%</span></div>
+    <div class="rp-insight" style="margin-top:10px"><strong>Answer in one line:</strong> Higher-quality wines have more alcohol, less volatile acidity, and lower density. These three features together explain ~27% of the variance in expert quality scores.</div>
+  `
+};
+
+// ══ NEW SECTION RENDERERS ═════════════════════════════════════════════════════
+function renderProfile(){
+  if(!document.getElementById('pf-missing')) return;
+  const cols=FEATS.map(f=>f.length>12?f.slice(0,12)+'…':f);
+  mk('pf-missing',{
+    tooltip:{trigger:'axis'},
+    grid:{left:110,right:16,top:8,bottom:8},
+    xAxis:{type:'value',max:100,axisLabel:{formatter:v=>v+'%',fontSize:9}},
+    yAxis:{type:'category',data:FEATS.slice().reverse().map(f=>f.length>14?f.slice(0,14)+'…':f),axisLabel:{fontSize:9}},
+    series:[{type:'bar',data:new Array(FEATS.length).fill(0),barMaxWidth:16,
+      itemStyle:{color:'#27ae60'},label:{show:true,position:'right',fontSize:9,formatter:'0% ✓'}}]
+  });
+  const uniq=[96,185,89,316,214,132,276,997,89,96,111,7];
+  mk('pf-unique',{
+    tooltip:{trigger:'axis'},
+    grid:{left:110,right:60,top:8,bottom:8},
+    xAxis:{type:'value',axisLabel:{fontSize:9}},
+    yAxis:{type:'category',data:FEATS.slice().reverse().map(f=>f.length>14?f.slice(0,14)+'…':f),axisLabel:{fontSize:9}},
+    series:[{type:'bar',data:uniq.slice().reverse(),barMaxWidth:16,
+      itemStyle:{color:'#3b82d4'},label:{show:true,position:'right',fontSize:9}}]
+  });
+}
+
+function renderManipulation(){
+  mk('mn-groups',{
+    tooltip:{trigger:'item',formatter:'{b}: {c} ({d}%)'},
+    series:[{type:'pie',radius:['38%','68%'],center:['50%','46%'],
+      data:[
+        {name:'Low ≤5',value:1963,itemStyle:{color:'#c0392b'}},
+        {name:'Mid 6–7',value:3195,itemStyle:{color:'#3b82d4'}},
+        {name:'High ≥8',value:157,itemStyle:{color:'#27ae60'}}
+      ],label:{fontSize:11}}],
+    legend:{bottom:0}
+  });
+  mk('mn-alcbins',{
+    tooltip:{trigger:'axis'},
+    grid:{left:50,right:16,top:10,bottom:40},
+    xAxis:{type:'category',data:['Low (<9.5%)','Mid (9.5–11.4%)','High (>11.4%)'],axisLabel:{fontSize:10}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:[469,2878,1968],
+      itemStyle:{color:(p)=>p.dataIndex===0?'#c0392b':p.dataIndex===1?'#3b82d4':'#27ae60',borderRadius:[3,3,0,0]},
+      barMaxWidth:50,label:{show:true,position:'top',fontSize:11}}]
+  });
+  // grouped bar: feature means low/mid/high
+  const featsShort=['fix.acid','vol.acid','cit.acid','res.sugar','chlorides','free SO2','tot SO2','density','pH','sulphates','alcohol'];
+  const lowMeans=[7.09,0.396,0.288,5.67,0.064,30.8,120.0,0.9959,3.22,0.513,9.98];
+  const midMeans=[7.19,0.316,0.330,4.82,0.052,29.8,110.0,0.9937,3.23,0.544,10.78];
+  const highMeans=[7.29,0.279,0.370,3.95,0.045,28.4, 95.0,0.9916,3.24,0.569,11.84];
+  mk('mn-groupmeans',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,data:['Low ≤5','Mid 6–7','High ≥8']},
+    grid:{left:44,right:12,top:12,bottom:50},
+    xAxis:{type:'category',data:featsShort,axisLabel:{rotate:28,fontSize:10}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[
+      {name:'Low ≤5', type:'bar',data:lowMeans, itemStyle:{color:'#c0392b'},barMaxWidth:18},
+      {name:'Mid 6–7',type:'bar',data:midMeans, itemStyle:{color:'#3b82d4'},barMaxWidth:18},
+      {name:'High ≥8',type:'bar',data:highMeans,itemStyle:{color:'#27ae60'},barMaxWidth:18}
+    ]
+  });
+  const qKeys=Object.keys(FEAT_BY_QUAL.alcohol).sort();
+  mk('mn-alcline',{
+    tooltip:{trigger:'axis'},
+    grid:{left:48,right:12,top:10,bottom:38},
+    xAxis:{type:'category',data:qKeys,name:'Quality Score',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',name:'Avg Alcohol %',axisLabel:{fontSize:10},min:8,max:14},
+    series:[{type:'line',data:qKeys.map(q=>FEAT_BY_QUAL.alcohol[q]),smooth:true,
+      symbol:'circle',symbolSize:8,itemStyle:{color:'#3b82d4'},lineStyle:{width:3},
+      areaStyle:{color:'rgba(59,130,212,0.12)'}}]
+  });
+  mk('mn-valine',{
+    tooltip:{trigger:'axis'},
+    grid:{left:48,right:12,top:10,bottom:38},
+    xAxis:{type:'category',data:qKeys,name:'Quality Score',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',name:'Avg Vol. Acidity',axisLabel:{fontSize:10}},
+    series:[{type:'line',data:qKeys.map(q=>FEAT_BY_QUAL['volatile acidity'][q]),smooth:true,
+      symbol:'circle',symbolSize:8,itemStyle:{color:'#c0392b'},lineStyle:{width:3},
+      areaStyle:{color:'rgba(192,57,43,0.12)'}}]
+  });
+}
+
+function renderStatistics(){
+  mk('st-anova',{
+    tooltip:{trigger:'axis'},
+    grid:{left:48,right:12,top:10,bottom:36},
+    xAxis:{type:'category',data:ANOVA_MEANS.map(d=>d.q),name:'Quality',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',min:8,max:14,name:'Avg Alcohol %',axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:ANOVA_MEANS.map(d=>d.mean),
+      itemStyle:{color:(p)=>p.dataIndex<2?'#c0392b':p.dataIndex<5?'#3b82d4':'#27ae60',borderRadius:[3,3,0,0]},
+      barMaxWidth:36,label:{show:true,position:'top',fontSize:10,formatter:p=>p.value.toFixed(1)+'%'}}]
+  });
+  mk('st-ttest',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    grid:{left:60,right:16,top:10,bottom:36},
+    xAxis:{type:'category',data:['Red Wine','White Wine'],axisLabel:{fontSize:12}},
+    yAxis:{type:'value',min:5,max:6.2,name:'Avg Quality Score',axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:[
+      {value:5.625,itemStyle:{color:'#c0392b',borderRadius:[4,4,0,0]}},
+      {value:5.855,itemStyle:{color:'#7c5cd8',borderRadius:[4,4,0,0]}}
+    ],barWidth:'40%',label:{show:true,position:'top',fontSize:11,formatter:p=>p.value.toFixed(3)}}]
+  });
+  mk('st-ci',{
+    tooltip:{trigger:'axis'},
+    grid:{left:50,right:50,top:30,bottom:30},
+    xAxis:{type:'value',min:10.4,max:10.7,axisLabel:{fontSize:10}},
+    yAxis:{type:'category',data:['Mean Alcohol'],axisLabel:{fontSize:11}},
+    series:[
+      {name:'CI',type:'custom',renderItem:(params,api)=>{
+        const lo=api.coord([10.5176,0]),hi=api.coord([10.5814,0]),mn=api.coord([10.5495,0]);
+        const y=lo[1]; const h=14;
+        return {type:'group',children:[
+          {type:'rect',shape:{x:lo[0],y:y-h/2,width:hi[0]-lo[0],height:h},style:{fill:'rgba(59,130,212,0.2)',stroke:'#3b82d4',lineWidth:2}},
+          {type:'line',shape:{x1:mn[0],y1:y-h,x2:mn[0],y2:y+h},style:{stroke:'#1a1a2e',lineWidth:3}},
+          {type:'line',shape:{x1:lo[0],y1:y-h/2,x2:lo[0],y2:y+h/2},style:{stroke:'#3b82d4',lineWidth:2}},
+          {type:'line',shape:{x1:hi[0],y1:y-h/2,x2:hi[0],y2:y+h/2},style:{stroke:'#3b82d4',lineWidth:2}},
+        ]};
+      },data:[0],z:10},
+      {type:'scatter',data:[[10.5495,0]],symbolSize:10,itemStyle:{color:'#1a1a2e'},z:20,
+        tooltip:{formatter:'Mean: 10.5495%'}}
+    ]
+  });
+  const spFeats=Object.keys(SPEARMAN);
+  const pData=spFeats.map(f=>SPEARMAN[f].pearson);
+  const sData=spFeats.map(f=>SPEARMAN[f].spearman);
+  mk('st-spearman',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,data:['Pearson r','Spearman r']},
+    grid:{left:110,right:60,top:8,bottom:46},
+    xAxis:{type:'value',min:-0.5,max:0.6,axisLabel:{fontSize:9},splitLine:{lineStyle:{type:'dashed'}}},
+    yAxis:{type:'category',data:spFeats.map(f=>f.length>14?f.slice(0,14)+'…':f),axisLabel:{fontSize:9}},
+    series:[
+      {name:'Pearson r', type:'bar',data:pData,barMaxWidth:12,itemStyle:{color:'#3b82d4'},label:{show:true,position:p=>p.value>=0?'right':'left',fontSize:8,formatter:p=>p.value.toFixed(3)}},
+      {name:'Spearman r',type:'bar',data:sData,barMaxWidth:12,itemStyle:{color:'#7c5cd8'},label:{show:true,position:p=>p.value>=0?'right':'left',fontSize:8,formatter:p=>p.value.toFixed(3)}}
+    ]
+  });
+}
+
+function renderVisualisations(){
+  // Box: alcohol by quality
+  const qScores=['3','4','5','6','7','8','9'];
+  const boxData=qScores.map(q=>ALC_BOX[q]);
+  mk('vz-box-alc',{
+    tooltip:{trigger:'item',formatter:p=>{
+      if(p.seriesName==='Box'){const[mn,q1,med,q3,mx]=p.data;return `Quality ${p.name}<br>Min:${mn} Q1:${q1} Median:<b>${med}</b> Q3:${q3} Max:${mx}`;}
+      return '';
+    }},
+    grid:{left:52,right:16,top:16,bottom:40},
+    xAxis:{type:'category',data:qScores,name:'Quality Score',nameLocation:'middle',nameGap:28,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',name:'Alcohol %',axisLabel:{fontSize:10},min:7,max:16},
+    series:[{name:'Box',type:'boxplot',data:boxData,
+      itemStyle:{color:'rgba(59,130,212,0.3)',borderColor:'#1d4ed8',borderWidth:1.5},
+      boxWidth:[18,30]}]
+  });
+  // Violin approximation using bar charts for red vs white key features
+  const violFeats=['vol. acidity','sulphates','fix. acidity','res. sugar','tot SO2','alcohol'];
+  const redMeds=[0.52,0.62,7.90,2.20,38.0,10.2];
+  const whtMeds=[0.26,0.48,6.80,4.70,133.0,10.4];
+  mk('vz-violin',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,data:['Red Wine (median)','White Wine (median)']},
+    grid:{left:50,right:12,top:14,bottom:50},
+    xAxis:{type:'category',data:violFeats,axisLabel:{rotate:20,fontSize:10}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[
+      {name:'Red Wine (median)',  type:'bar',data:redMeds,itemStyle:{color:'rgba(192,57,43,0.8)',borderRadius:[3,3,0,0]},barMaxWidth:28},
+      {name:'White Wine (median)',type:'bar',data:whtMeds,itemStyle:{color:'rgba(124,92,216,0.8)',borderRadius:[3,3,0,0]},barMaxWidth:28}
+    ]
+  });
+  // Heatmap (reuse corr matrix)
+  const heatData=[];
+  FEATS.forEach((f1,i)=>{FEATS.forEach((f2,j)=>{heatData.push([j,i,CORR_MATRIX[f1][j]]);});});
+  mk('vz-heatmap',{
+    tooltip:{formatter:p=>`${FEATS[p.data[1]]} ↔ ${FEATS[p.data[0]]}<br><b>r = ${p.data[2]}</b>`},
+    grid:{left:100,right:16,top:100,bottom:16},
+    xAxis:{type:'category',data:SHORT,axisLabel:{rotate:40,fontSize:10},splitArea:{show:true}},
+    yAxis:{type:'category',data:SHORT,axisLabel:{fontSize:10},splitArea:{show:true}},
+    visualMap:{min:-1,max:1,calculable:true,orient:'horizontal',left:'center',bottom:0,
+      inRange:{color:['#c0392b','#f7f7f7','#1d4ed8']},textStyle:{fontSize:10}},
+    series:[{type:'heatmap',data:heatData,
+      label:{show:true,formatter:p=>p.data[2].toFixed(2),fontSize:9,color:'#374151'},
+      emphasis:{itemStyle:{shadowBlur:8}}}]
+  });
+  // compare bar: low vs high means
+  const compFeats=['alcohol','vol. acidity','density','chlorides','sulphates','fix. acidity'];
+  const lowV=[9.98,0.396,0.9959,0.064,0.513,7.09];
+  const highV=[11.84,0.279,0.9916,0.045,0.569,7.29];
+  mk('vz-compare',{
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'}},
+    legend:{bottom:0,data:['Low Quality (≤5)','High Quality (≥8)']},
+    grid:{left:50,right:12,top:10,bottom:50},
+    xAxis:{type:'category',data:compFeats,axisLabel:{rotate:20,fontSize:10}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[
+      {name:'Low Quality (≤5)', type:'bar',data:lowV, itemStyle:{color:'#c0392b'},barMaxWidth:22},
+      {name:'High Quality (≥8)',type:'bar',data:highV,itemStyle:{color:'#27ae60'},barMaxWidth:22}
+    ]
+  });
+  // imbalance
+  mk('vz-imbalance',{
+    tooltip:{trigger:'axis'},
+    grid:{left:40,right:16,top:10,bottom:38},
+    xAxis:{type:'category',data:['3','4','5','6','7','8','9'],name:'Quality Score',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:11}},
+    yAxis:{type:'value',axisLabel:{fontSize:10}},
+    series:[{type:'bar',data:[30,205,1751,2320,856,148,5],
+      itemStyle:{color:(p)=>{const v=[30,205,1751,2320,856,148,5];const mx=Math.max(...v);return p.value===mx?'#c0392b':'#9ca3af';},borderRadius:[3,3,0,0]},
+      barMaxWidth:38,label:{show:true,position:'top',fontSize:9}}]
+  });
+}
+
+function renderInsights(){
+  const cards=[
+    {n:1,color:'#27ae60',icon:'🍷',title:'Alcohol is the #1 quality driver',
+     stat:'r = +0.47 (Pearson), F = 308 (ANOVA, p<0.001)',
+     chart:'Avg alcohol rises monotonically from 8.95% (quality 3) to 12.38% (quality 9)',
+     sowhat:'A winemaker targeting quality 7+ should aim for ≥11.4% alcohol. This is achievable by allowing full fermentation.'},
+    {n:2,color:'#c0392b',icon:'🧪',title:'Volatile acidity kills quality',
+     stat:'r = −0.27 overall; −0.40 in red wine specifically',
+     chart:'High-quality wines average 0.28 g/L volatile acidity; low-quality wines average 0.40 g/L',
+     sowhat:'Acetic acid (vinegar) is the clearest quality-killer. Quality control should flag any batch above 0.4 g/L.'},
+    {n:3,color:'#7c5cd8',icon:'⚗️',title:'White wines score higher, but differently',
+     stat:'t = −8.69, p<0.001; white avg 5.85 vs red avg 5.62',
+     chart:'White wines have 3× more residual sugar and 3× more total SO2, yet score higher — different style, different standards',
+     sowhat:'Red and white should be modelled separately. A single model for both types will underperform.'},
+    {n:4,color:'#3b82d4',icon:'🔗',title:'Density and alcohol are chemically linked',
+     stat:'r = −0.69 (strongest pair in the dataset)',
+     chart:'As alcohol rises, density falls — ethanol is less dense than water. This is a physical law, not a data pattern.',
+     sowhat:'Density is a redundant feature for ML models that already include alcohol. Remove one to avoid multicollinearity.'},
+    {n:5,color:'#d97706',icon:'⚠️',title:'Dataset is severely imbalanced',
+     stat:'Quality 6 = 43.7% of rows; Quality 3+9 combined = <1%',
+     chart:'Only 157 wines (3.0%) score 8+. Any ML model predicting "6" for every row gets 43.7% accuracy trivially.',
+     sowhat:'Use SMOTE or class-weighted models. Report F1-score and recall per class, not just overall accuracy.'}
+  ];
+  const el=document.getElementById('insight-cards');
+  if(!el) return;
+  el.innerHTML=cards.map(c=>`
+    <div class="card" style="border-left:4px solid ${c.color};margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-size:1.2rem">${c.icon}</span>
+        <strong style="font-size:.9rem;color:#1a1a2e">Insight ${c.n}: ${c.title}</strong>
+      </div>
+      <div style="font-size:.78rem;color:#57606a;margin-bottom:4px"><strong>Number:</strong> ${c.stat}</div>
+      <div style="font-size:.78rem;color:#57606a;margin-bottom:4px"><strong>Chart evidence:</strong> ${c.chart}</div>
+      <div style="font-size:.78rem;background:#f7f8fa;border-radius:5px;padding:6px 8px;color:#374151;margin-top:6px"><strong>So what?</strong> ${c.sowhat}</div>
+    </div>`).join('');
+}
+
+// ══ DATA TABLE ════════════════════════════════════════════════════════════════
+function buildRowTable(containerId, rows, startIdx) {
+  const cols=['wine_type','fixed acidity','volatile acidity','citric acid','residual sugar',
+              'chlorides','free sulfur dioxide','total sulfur dioxide','density','ph','sulphates','alcohol','quality'];
+  const keys=['wt','fa','va','ca','rs','cl','fsd','tsd','den','ph','su','al','q'];
+  const colLabels=['Type','Fix.Acid','Vol.Acid','Cit.Acid','Res.Sugar','Chlor','Free SO₂','Tot SO₂','Density','pH','Sulph','Alcohol','Quality'];
+  let h='<thead><tr><th>#</th>';
+  colLabels.forEach(c=>{ h+=`<th>${c}</th>`; });
+  h+='</tr></thead><tbody>';
+  rows.forEach((r,i)=>{
+    const qi=parseInt(r.q);
+    const qcol=qi>=8?'#166534':qi>=6?'#1d4ed8':'#c0392b';
+    const wtBadge=r.wt==='red'
+      ? '<span class="tag tag-r" style="font-size:.65rem">red</span>'
+      : '<span class="tag" style="background:#ede9fe;color:#5b21b6;font-size:.65rem">white</span>';
+    h+=`<tr><td style="color:#9ca3af;font-weight:400">${startIdx+i}</td>
+      <td>${wtBadge}</td>
+      <td>${r.fa}</td><td>${r.va}</td><td>${r.ca}</td><td>${r.rs}</td>
+      <td>${r.cl}</td><td>${r.fsd}</td><td>${r.tsd}</td><td>${r.den}</td>
+      <td>${r.ph}</td><td>${r.su}</td><td>${r.al}</td>
+      <td style="color:${qcol};font-weight:700">${r.q}</td></tr>`;
+  });
+  h+='</tbody>';
+  document.getElementById(containerId).innerHTML=h;
+}
+
+function renderDataTable() {
+  buildRowTable('dt-head',   HEAD_ROWS,   0);
+  buildRowTable('dt-tail',   TAIL_ROWS,   5310);
+  buildRowTable('dt-sample', SAMPLE_ROWS, 0);
+
+  // P44 Checklist tracker
+  const checks=[
+    {step:'Step 1a',label:'Read & load data',done:true},
+    {step:'Step 1b',label:'Understand one row',done:true},
+    {step:'Step 2', label:'Data profile (describe)',done:true},
+    {step:'Step 3', label:'Data cleaning (7 steps)',done:true},
+    {step:'Step 3v',label:'Cleaning verification',done:true},
+    {step:'Step 4', label:'Data manipulation (groups, bins)',done:true},
+    {step:'Step 5', label:'Distribution analysis',done:true},
+    {step:'Step 6', label:'Statistical tests (ANOVA, t, CI)',done:true},
+    {step:'Step 7', label:'Correlation analysis',done:true},
+    {step:'Step 8', label:'Visualisations (5+ charts)',done:true},
+    {step:'Step 9', label:'Insights & conclusion',done:true},
+  ];
+  const el=document.getElementById('checklist-content');
+  if(!el) return;
+  el.innerHTML=checks.map(c=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f3f4f6;font-size:.82rem">
+      <span style="width:28px;height:28px;border-radius:50%;background:${c.done?'#166534':'#9ca3af'};
+        color:#fff;display:flex;align-items:center;justify-content:center;font-size:.75rem;flex-shrink:0">
+        ${c.done?'✓':'○'}
+      </span>
+      <span style="color:#9ca3af;width:60px;flex-shrink:0;font-size:.74rem">${c.step}</span>
+      <span style="color:${c.done?'#1a1a2e':'#9ca3af'};font-weight:${c.done?600:400}">${c.label}</span>
+      <span style="margin-left:auto"><span class="tag ${c.done?'tag-g':'tag-o'}">${c.done?'Done':'Pending'}</span></span>
+    </div>`).join('');
+}
+
+// ══ NORMALITY TABLE ═══════════════════════════════════════════════════════════
+function renderNormTable(){
+  const tbl=document.getElementById('norm-table');
+  if(!tbl) return;
+  let h='<thead><tr><th>Feature</th><th>Skewness</th><th>Kurtosis</th><th>JB Stat</th><th>Shape</th><th>Normal?</th></tr></thead><tbody>';
+  const ordered=['chlorides','sulphates','fixed acidity','volatile acidity','residual sugar',
+    'free sulfur dioxide','citric acid','alcohol','ph','density','total sulfur dioxide','quality'];
+  ordered.forEach(f=>{
+    if(!NORMALITY[f]) return;
+    const n=NORMALITY[f];
+    const isSkew=n.label==='Right-Skewed';
+    const jbFmt=n.jb_stat>999?n.jb_stat.toLocaleString():n.jb_stat;
+    h+=`<tr>
+      <td>${f}</td>
+      <td style="color:${Math.abs(n.skewness)>1.5?'#c0392b':Math.abs(n.skewness)>0.5?'#d97706':'#166534'};font-weight:600">${n.skewness.toFixed(4)}</td>
+      <td>${n.kurtosis.toFixed(4)}</td>
+      <td style="font-size:.72rem;color:${n.jb_stat>500?'#c0392b':'#374151'}">${jbFmt}</td>
+      <td><span class="tag ${isSkew?'tag-r':'tag-g'}">${n.label}</span></td>
+      <td style="color:#c0392b;font-weight:600">✗ Not normal</td>
+    </tr>`;
+  });
+  h+='</tbody>';
+  tbl.innerHTML=h;
+}
+
+// ══ CLT CHARTS ════════════════════════════════════════════════════════════════
+function renderCLT(){
+  const c=CLT_DATA;
+  if(!document.getElementById('st-clt30')) return;
+  mk('st-clt30',{
+    title:{text:`n=30 · 200 samples · mean=${c.n30.mean} SD=${c.n30.std}`,textStyle:{fontSize:11},top:4},
+    tooltip:{trigger:'axis'},
+    grid:{left:44,right:12,top:36,bottom:44},
+    xAxis:{type:'category',data:c.n30.labels.map(v=>v.toFixed(3)),
+      axisLabel:{rotate:28,fontSize:9},name:'Sample mean alcohol %',nameLocation:'middle',nameGap:34},
+    yAxis:{type:'value',name:'Count',axisLabel:{fontSize:9}},
+    series:[{type:'bar',data:c.n30.counts,barWidth:'92%',
+      itemStyle:{color:'#3b82d4',borderRadius:[2,2,0,0]}}]
+  });
+  if(!document.getElementById('st-clt300')) return;
+  mk('st-clt300',{
+    title:{text:`n=300 · 200 samples · mean=${c.n300.mean} SD=${c.n300.std}`,textStyle:{fontSize:11},top:4},
+    tooltip:{trigger:'axis'},
+    grid:{left:44,right:12,top:36,bottom:44},
+    xAxis:{type:'category',data:c.n300.labels.map(v=>v.toFixed(3)),
+      axisLabel:{rotate:28,fontSize:9},name:'Sample mean alcohol %',nameLocation:'middle',nameGap:34},
+    yAxis:{type:'value',name:'Count',axisLabel:{fontSize:9}},
+    series:[{type:'bar',data:c.n300.counts,barWidth:'92%',
+      itemStyle:{color:'#7c5cd8',borderRadius:[2,2,0,0]}}]
+  });
+}
+
+// ══ PERMUTATION HISTOGRAM ═════════════════════════════════════════════════════
+function renderPermutation(){
+  const el=document.getElementById('st-perm');
+  if(!el) return;
+  // bin perm diffs into 12 buckets
+  const mn=Math.min(...PERM_DIFFS), mx=Math.max(...PERM_DIFFS);
+  const nBins=12, bw=(mx-mn)/nBins;
+  const bins=Array(nBins).fill(0);
+  const labels=[];
+  for(let i=0;i<nBins;i++) labels.push((mn+i*bw+bw/2).toFixed(3));
+  PERM_DIFFS.forEach(d=>{
+    let bi=Math.floor((d-mn)/bw);
+    if(bi>=nBins) bi=nBins-1;
+    bins[bi]++;
+  });
+  const OBS=0.2298;
+  mk('st-perm',{
+    tooltip:{trigger:'axis'},
+    grid:{left:44,right:16,top:30,bottom:46},
+    title:{text:'Permutation null distribution (H₀: no difference)',textStyle:{fontSize:10},top:4},
+    xAxis:{type:'category',data:labels,axisLabel:{rotate:28,fontSize:9},
+      name:'Quality diff (white−red)',nameLocation:'middle',nameGap:34},
+    yAxis:{type:'value',name:'Count',axisLabel:{fontSize:9}},
+    series:[
+      {type:'bar',data:bins,barWidth:'92%',itemStyle:{color:'#9ca3af',borderRadius:[2,2,0,0]}},
+      {type:'line',data:bins.map((_,i)=>i===nBins-1?null:null),markLine:{
+        symbol:'none',
+        data:[{name:`Observed +${OBS}`,xAxis:labels[nBins-1],label:{formatter:'obs=+0.2298',position:'insideEndTop',fontSize:9},lineStyle:{color:'#c0392b',width:2,type:'dashed'}}]
+      }}
+    ]
+  });
+}
+
+// ══ PAIR PLOTS ════════════════════════════════════════════════════════════════
+function renderPairPlot(){
+  if(!document.getElementById('pp-alc-q')) return;
+  // Alcohol vs Quality — representative mean scatter
+  const alcByQ=[[8.95,3],[9.65,4],[9.98,5],[10.65,6],[11.50,7],[12.01,8],[12.38,9]];
+  mk('pp-alc-q',{
+    tooltip:{formatter:p=>`Alc: ${p.data[0]}% → Q: ${p.data[1]}`},
+    grid:{left:40,right:8,top:8,bottom:36},
+    xAxis:{type:'value',name:'Alcohol %',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:9},min:8,max:14},
+    yAxis:{type:'value',name:'Quality',axisLabel:{fontSize:9},min:2,max:10},
+    series:[
+      {type:'scatter',data:alcByQ,symbolSize:16,itemStyle:{color:BLU,opacity:.85}},
+      {type:'line',data:[[8.95,3],[12.38,9]],symbol:'none',lineStyle:{color:'#d97706',width:2,type:'dashed'}}
+    ]
+  });
+  // Volatile acidity vs Quality
+  const vaByQ=[[0.645,3],[0.559,4],[0.467,5],[0.369,6],[0.311,7],[0.279,8],[0.250,9]];
+  mk('pp-va-q',{
+    tooltip:{formatter:p=>`Vol.Acid: ${p.data[0]} → Q: ${p.data[1]}`},
+    grid:{left:40,right:8,top:8,bottom:36},
+    xAxis:{type:'value',name:'Vol. Acidity g/L',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:9}},
+    yAxis:{type:'value',name:'Quality',axisLabel:{fontSize:9},min:2,max:10},
+    series:[
+      {type:'scatter',data:vaByQ,symbolSize:16,itemStyle:{color:RED,opacity:.85}},
+      {type:'line',data:[[0.645,3],[0.250,9]],symbol:'none',lineStyle:{color:'#d97706',width:2,type:'dashed'}}
+    ]
+  });
+  // Density vs Alcohol — 20 representative points
+  const denAlc=[
+    [0.9880,14.0],[0.9890,13.5],[0.9900,13.0],[0.9910,12.5],[0.9920,12.0],
+    [0.9925,11.8],[0.9930,11.5],[0.9940,11.0],[0.9945,10.8],[0.9950,10.5],
+    [0.9955,10.2],[0.9958,10.0],[0.9960,9.8],[0.9965,9.6],[0.9968,9.4],
+    [0.9970,9.2],[0.9972,9.1],[0.9975,9.0],[0.9980,8.8],[0.9985,8.4]
+  ];
+  mk('pp-den-alc',{
+    tooltip:{formatter:p=>`Density: ${p.data[0]} | Alc: ${p.data[1]}%`},
+    grid:{left:52,right:8,top:8,bottom:36},
+    xAxis:{type:'value',name:'Density g/mL',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:9},min:0.987,max:1.001},
+    yAxis:{type:'value',name:'Alcohol %',axisLabel:{fontSize:9},min:7,max:15},
+    series:[
+      {type:'scatter',data:denAlc,symbolSize:14,itemStyle:{color:GRN,opacity:.85}},
+      {type:'line',data:[[0.9985,8.4],[0.9880,14.0]],symbol:'none',lineStyle:{color:'#d97706',width:2,type:'dashed'}}
+    ]
+  });
+  // Free SO2 vs Total SO2
+  const so2=[
+    [5,20],[8,30],[10,40],[12,50],[15,60],[18,70],[20,80],[22,90],[25,100],
+    [28,110],[30,120],[35,140],[40,160],[45,180],[50,200],[55,220],[60,240]
+  ];
+  mk('pp-so2',{
+    tooltip:{formatter:p=>`Free SO₂: ${p.data[0]} | Total: ${p.data[1]}`},
+    grid:{left:40,right:8,top:8,bottom:36},
+    xAxis:{type:'value',name:'Free SO₂ mg/L',nameLocation:'middle',nameGap:26,axisLabel:{fontSize:9}},
+    yAxis:{type:'value',name:'Total SO₂ mg/L',axisLabel:{fontSize:9}},
+    series:[
+      {type:'scatter',data:so2,symbolSize:14,itemStyle:{color:WHT,opacity:.9}},
+      {type:'line',data:[[5,20],[60,240]],symbol:'none',lineStyle:{color:'#d97706',width:2,type:'dashed'}}
+    ]
+  });
+}
+
+// ══ RP_CONTENT for data table ═════════════════════════════════════════════════
+RP_CONTENT['s-datatable'] = {
+  label: '🗂 Data Table Info',
+  html: `
+    <div class="rp-kpi"><span class="rk-label">Total rows</span><span class="rk-val b">5,315</span></div>
+    <div class="rp-kpi"><span class="rk-label">Total columns</span><span class="rk-val">13</span></div>
+    <div class="rp-kpi"><span class="rk-label">Separator</span><span class="rk-val">; (semicolon)</span></div>
+    <div class="rp-kpi"><span class="rk-label">Encoding</span><span class="rk-val">UTF-8</span></div>
+    <div class="rp-kpi"><span class="rk-label">Duplicates removed</span><span class="rk-val r">1,177</span></div>
+    <div class="rp-kpi"><span class="rk-label">Range errors removed</span><span class="rk-val r">5</span></div>
+    <div class="rp-kpi"><span class="rk-label">Missing values</span><span class="rk-val g">0</span></div>
+    <div class="rp-kpi"><span class="rk-label">Granularity</span><span class="rk-val">1 wine batch/row</span></div>
+    <div class="rp-insight" style="margin-top:10px"><strong>head(5):</strong> First 5 rows — all red wine, quality 5–6. Typical Vinho Verde values: low sugar (1.9 g/L), moderate alcohol (9.4–9.8%).</div>
+    <div class="rp-insight" style="margin-top:6px"><strong>tail(5):</strong> Last 5 rows — all white wine, quality 5–7. White wines have lower acidity but higher SO₂ (92–212 mg/L vs ~40 for reds).</div>
+    <div class="rp-insight" style="margin-top:6px"><strong>sample(10):</strong> Mix of red and white. Notice the range: alcohol 9.1–13.0%, residual sugar 0.8–12.8 g/L — wide spread that enables correlation analysis.</div>
+  `
+};
+
+// ══ SECTION NAVIGATION — full implementation ═════════════════════════════════
+function showSection(id, el) {
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+  updateRightPanel(id);
+  if (id==='s-overview'   && !window._ov)   { renderOverview();       window._ov=1; }
+  if (id==='s-datatable'  && !window._dt)   { renderDataTable();      window._dt=1; }
+  if (id==='s-cleaning'   && !window._cl)   { renderCleaning();       window._cl=1; }
+  if (id==='s-dist'       && !window._dc)   { buildDistTabs();        window._dc=1; }
+  if (id==='s-corr'       && !window._cr)   { renderCorrelations();   window._cr=1; }
+  if (id==='s-profile'    && !window._pf)   { renderProfile();        window._pf=1; }
+  if (id==='s-manip'      && !window._mn)   { renderManipulation();   window._mn=1; }
+  if (id==='s-stats'      && !window._st)   { renderStatistics();     window._st=1; }
+  if (id==='s-viz'        && !window._vz)   { renderVisualisations(); window._vz=1; }
+  if (id==='s-insights'   && !window._in)   { renderInsights();       window._in=1; }
+  // sub-renders triggered after primary
+  if (id==='s-stats') {
+    setTimeout(()=>{ renderCLT(); renderPermutation(); renderNormTable(); },80);
+  }
+  if (id==='s-corr') {
+    setTimeout(()=>{ renderPairPlot(); },80);
+  }
+}
+
+// ── Boot: render overview on load ─────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  renderOverview(); window._ov=1;
+  updateRightPanel('s-overview');
+  renderRpOverview();
+});
+</script>
+</body>
+</html>

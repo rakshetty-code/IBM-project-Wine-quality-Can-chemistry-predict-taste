@@ -1,0 +1,420 @@
+﻿{
+    "outlier_flags":  {
+                          "volatile acidity":  34,
+                          "residual sugar":  1,
+                          "citric acid":  8,
+                          "fixed acidity":  73,
+                          "ph":  2,
+                          "chlorides":  116,
+                          "total sulfur dioxide":  1,
+                          "free sulfur dioxide":  8,
+                          "sulphates":  29
+                      },
+    "range_violations":  {
+                             "chlorides":  2,
+                             "citric acid":  1,
+                             "residual sugar":  1,
+                             "density":  2
+                         },
+    "log":  [
+                {
+                    "fix":  "Combined with wine_type column (red/white)",
+                    "step":  1,
+                    "task":  "Read and Combine",
+                    "rows_affected":  6497,
+                    "problem":  "Two separate files, no type column"
+                },
+                {
+                    "fix":  "Coerced to float; quality to int.",
+                    "step":  2,
+                    "task":  "Data Type Coercion",
+                    "rows_affected":  0,
+                    "problem":  "All 12 columns stored as text strings"
+                },
+                {
+                    "fix":  "Features: filled with group-median by wine_type. Quality rows dropped where quality was null.",
+                    "step":  3,
+                    "task":  "Missing Values",
+                    "rows_affected":  0,
+                    "problem":  "Null values after coercion"
+                },
+                {
+                    "fix":  "Removed exact duplicates. Near-duplicates (same chemistry, different quality score) kept - different expert ratings.",
+                    "step":  4,
+                    "task":  "Exact Duplicates",
+                    "rows_affected":  1177,
+                    "problem":  "Exact duplicate rows found (identical on all 12 columns + type)"
+                },
+                {
+                    "fix":  "Stripped quotes and lowercased. wine_type already lowercase. No free-text fields.",
+                    "step":  5,
+                    "task":  "Standardise Text",
+                    "rows_affected":  0,
+                    "problem":  "Headers had surrounding double-quotes (CSV artefact)"
+                },
+                {
+                    "fix":  "Dropped rows with impossible values. Fixed rows where free SO2 \u003e total SO2 by swapping.",
+                    "step":  6,
+                    "task":  "Valid Range Checks",
+                    "rows_affected":  5,
+                    "problem":  "Rows outside physicochemical domain ranges"
+                },
+                {
+                    "fix":  "Single-column outliers KEPT (real but rare wines). Rows with 3+ simultaneous extreme outliers DROPPED - instrument error.",
+                    "step":  7,
+                    "task":  "Outlier Detection 3xIQR",
+                    "rows_affected":  0,
+                    "problem":  "Extreme values in multiple columns"
+                }
+            ],
+    "iqr_bounds":  [
+                       {
+                           "hi":  11.6,
+                           "feat":  "fixed acidity",
+                           "lo":  2.5
+                       },
+                       {
+                           "hi":  0.95,
+                           "feat":  "volatile acidity",
+                           "lo":  -0.31
+                       },
+                       {
+                           "hi":  0.88,
+                           "feat":  "citric acid",
+                           "lo":  -0.24
+                       },
+                       {
+                           "hi":  24.6,
+                           "feat":  "residual sugar",
+                           "lo":  -15.3
+                       },
+                       {
+                           "hi":  0.15,
+                           "feat":  "chlorides",
+                           "lo":  -0.046
+                       },
+                       {
+                           "hi":  116,
+                           "feat":  "free sulfur dioxide",
+                           "lo":  -59
+                       },
+                       {
+                           "hi":  388.5,
+                           "feat":  "total sulfur dioxide",
+                           "lo":  -161
+                       },
+                       {
+                           "hi":  1.0104,
+                           "feat":  "density",
+                           "lo":  0.9785
+                       },
+                       {
+                           "hi":  3.99,
+                           "feat":  "ph",
+                           "lo":  2.45
+                       },
+                       {
+                           "hi":  1.11,
+                           "feat":  "sulphates",
+                           "lo":  -0.08
+                       },
+                       {
+                           "hi":  17.1,
+                           "feat":  "alcohol",
+                           "lo":  3.8
+                       },
+                       {
+                           "hi":  9,
+                           "feat":  "quality",
+                           "lo":  2
+                       }
+                   ],
+    "summary":  {
+                    "rows_removed":  1182,
+                    "white_before":  4898,
+                    "multi_out_dropped":  0,
+                    "red_after":  1357,
+                    "exact_dups":  1177,
+                    "rows_after":  5315,
+                    "filled_cells":  0,
+                    "red_before":  1599,
+                    "range_dropped":  5,
+                    "rows_before":  6497,
+                    "so2_fixed":  0,
+                    "white_after":  3958
+                },
+    "profile_after":  {
+                          "density":  {
+                                          "q3":  0.9968,
+                                          "mean":  0.9945,
+                                          "median":  0.9946,
+                                          "count":  5315,
+                                          "q1":  0.9922,
+                                          "min":  0.9871,
+                                          "missing":  0,
+                                          "max":  1.0037,
+                                          "std":  0.0029
+                                      },
+                          "__red__":  1357,
+                          "__white__":  3958,
+                          "free sulfur dioxide":  {
+                                                      "q3":  41,
+                                                      "mean":  30.0429,
+                                                      "median":  28,
+                                                      "count":  5315,
+                                                      "q1":  16,
+                                                      "min":  1,
+                                                      "missing":  0,
+                                                      "max":  289,
+                                                      "std":  17.8081
+                                                  },
+                          "quality":  {
+                                          "q3":  6,
+                                          "mean":  5.796,
+                                          "median":  6,
+                                          "count":  5315,
+                                          "q1":  5,
+                                          "min":  3,
+                                          "missing":  0,
+                                          "max":  9,
+                                          "std":  0.8798
+                                      },
+                          "residual sugar":  {
+                                                 "q3":  7.5,
+                                                 "mean":  5.0335,
+                                                 "median":  2.7,
+                                                 "count":  5315,
+                                                 "q1":  1.8,
+                                                 "min":  0.6,
+                                                 "missing":  0,
+                                                 "max":  26.05,
+                                                 "std":  4.409
+                                             },
+                          "__count__":  5315,
+                          "citric acid":  {
+                                              "q3":  0.4,
+                                              "mean":  0.318,
+                                              "median":  0.31,
+                                              "count":  5315,
+                                              "q1":  0.24,
+                                              "min":  0,
+                                              "missing":  0,
+                                              "max":  1.23,
+                                              "std":  0.1456
+                                          },
+                          "volatile acidity":  {
+                                                   "q3":  0.41,
+                                                   "mean":  0.344,
+                                                   "median":  0.3,
+                                                   "count":  5315,
+                                                   "q1":  0.23,
+                                                   "min":  0.08,
+                                                   "missing":  0,
+                                                   "max":  1.58,
+                                                   "std":  0.1681
+                                               },
+                          "sulphates":  {
+                                            "q3":  0.6,
+                                            "mean":  0.5329,
+                                            "median":  0.51,
+                                            "count":  5315,
+                                            "q1":  0.43,
+                                            "min":  0.22,
+                                            "missing":  0,
+                                            "max":  1.98,
+                                            "std":  0.1481
+                                        },
+                          "alcohol":  {
+                                          "q3":  11.4,
+                                          "mean":  10.5495,
+                                          "median":  10.4,
+                                          "count":  5315,
+                                          "q1":  9.5,
+                                          "min":  8,
+                                          "missing":  0,
+                                          "max":  14.9,
+                                          "std":  1.1857
+                                      },
+                          "total sulfur dioxide":  {
+                                                       "q3":  153,
+                                                       "mean":  114.1104,
+                                                       "median":  116,
+                                                       "count":  5315,
+                                                       "q1":  74.5,
+                                                       "min":  6,
+                                                       "missing":  0,
+                                                       "max":  440,
+                                                       "std":  56.7798
+                                                   },
+                          "ph":  {
+                                     "q3":  3.33,
+                                     "mean":  3.2248,
+                                     "median":  3.21,
+                                     "count":  5315,
+                                     "q1":  3.11,
+                                     "min":  2.72,
+                                     "missing":  0,
+                                     "max":  4.01,
+                                     "std":  0.1603
+                                 },
+                          "fixed acidity":  {
+                                                "q3":  7.7,
+                                                "mean":  7.2144,
+                                                "median":  7,
+                                                "count":  5315,
+                                                "q1":  6.4,
+                                                "min":  3.8,
+                                                "missing":  0,
+                                                "max":  15.9,
+                                                "std":  1.3199
+                                            },
+                          "chlorides":  {
+                                            "q3":  0.066,
+                                            "mean":  0.0565,
+                                            "median":  0.047,
+                                            "count":  5315,
+                                            "q1":  0.038,
+                                            "min":  0.009,
+                                            "missing":  0,
+                                            "max":  0.467,
+                                            "std":  0.0353
+                                        }
+                      },
+    "profile_before":  {
+                           "density":  {
+                                           "q3":  0.997,
+                                           "mean":  0.9947,
+                                           "median":  0.9949,
+                                           "count":  6497,
+                                           "q1":  0.9923,
+                                           "min":  0.9871,
+                                           "missing":  0,
+                                           "max":  1.039,
+                                           "std":  0.003
+                                       },
+                           "__red__":  1599,
+                           "__white__":  4898,
+                           "free sulfur dioxide":  {
+                                                       "q3":  41,
+                                                       "mean":  30.5253,
+                                                       "median":  29,
+                                                       "count":  6497,
+                                                       "q1":  17,
+                                                       "min":  1,
+                                                       "missing":  0,
+                                                       "max":  289,
+                                                       "std":  17.7494
+                                                   },
+                           "quality":  {
+                                           "q3":  6,
+                                           "mean":  5.8184,
+                                           "median":  6,
+                                           "count":  6497,
+                                           "q1":  5,
+                                           "min":  3,
+                                           "missing":  0,
+                                           "max":  9,
+                                           "std":  0.8733
+                                       },
+                           "residual sugar":  {
+                                                  "q3":  8.1,
+                                                  "mean":  5.4432,
+                                                  "median":  3,
+                                                  "count":  6497,
+                                                  "q1":  1.8,
+                                                  "min":  0.6,
+                                                  "missing":  0,
+                                                  "max":  65.8,
+                                                  "std":  4.7578
+                                              },
+                           "__count__":  6497,
+                           "citric acid":  {
+                                               "q3":  0.39,
+                                               "mean":  0.3186,
+                                               "median":  0.31,
+                                               "count":  6497,
+                                               "q1":  0.25,
+                                               "min":  0,
+                                               "missing":  0,
+                                               "max":  1.66,
+                                               "std":  0.1453
+                                           },
+                           "volatile acidity":  {
+                                                    "q3":  0.4,
+                                                    "mean":  0.3397,
+                                                    "median":  0.29,
+                                                    "count":  6497,
+                                                    "q1":  0.23,
+                                                    "min":  0.08,
+                                                    "missing":  0,
+                                                    "max":  1.58,
+                                                    "std":  0.1646
+                                                },
+                           "sulphates":  {
+                                             "q3":  0.6,
+                                             "mean":  0.5313,
+                                             "median":  0.51,
+                                             "count":  6497,
+                                             "q1":  0.43,
+                                             "min":  0.22,
+                                             "missing":  0,
+                                             "max":  2,
+                                             "std":  0.1488
+                                         },
+                           "alcohol":  {
+                                           "q3":  11.3,
+                                           "mean":  10.4918,
+                                           "median":  10.3,
+                                           "count":  6497,
+                                           "q1":  9.5,
+                                           "min":  8,
+                                           "missing":  0,
+                                           "max":  14.9,
+                                           "std":  1.1927
+                                       },
+                           "total sulfur dioxide":  {
+                                                        "q3":  156,
+                                                        "mean":  115.7446,
+                                                        "median":  118,
+                                                        "count":  6497,
+                                                        "q1":  77,
+                                                        "min":  6,
+                                                        "missing":  0,
+                                                        "max":  440,
+                                                        "std":  56.5219
+                                                    },
+                           "ph":  {
+                                      "q3":  3.32,
+                                      "mean":  3.2185,
+                                      "median":  3.21,
+                                      "count":  6497,
+                                      "q1":  3.11,
+                                      "min":  2.72,
+                                      "missing":  0,
+                                      "max":  4.01,
+                                      "std":  0.1608
+                                  },
+                           "fixed acidity":  {
+                                                 "q3":  7.7,
+                                                 "mean":  7.2153,
+                                                 "median":  7,
+                                                 "count":  6497,
+                                                 "q1":  6.4,
+                                                 "min":  3.8,
+                                                 "missing":  0,
+                                                 "max":  15.9,
+                                                 "std":  1.2964
+                                             },
+                           "chlorides":  {
+                                             "q3":  0.065,
+                                             "mean":  0.056,
+                                             "median":  0.047,
+                                             "count":  6497,
+                                             "q1":  0.038,
+                                             "min":  0.009,
+                                             "missing":  0,
+                                             "max":  0.611,
+                                             "std":  0.035
+                                         }
+                       }
+}
